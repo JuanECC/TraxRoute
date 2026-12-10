@@ -1,6 +1,8 @@
 import { usesDemoRouter } from './roadRouting.js'
 import { BusFront, ChevronDown, Clock3, MapPin, Plus, Settings2, Trash2 } from 'lucide-react'
-import { hasCoordinates, isIntegerInRange, MAX_STOPS, requiredTimes, VEHICLE_TYPES } from './scenario.js'
+import { hasCoordinates, isIntegerInRange, MAX_STOPS, requiredTimes } from './scenario.js'
+
+import { labels, catalog, compatibleFleet } from './operations.js'
 
 function Field({ label, ...input }) {
   return <label className="field">
@@ -38,7 +40,7 @@ export function TimeMatrix({ scenario, onChange, matrixRef }) {
     </summary>
     <div className="matrix-body">
       <p>Captura los minutos de ida en el sentido indicado. Al cambiar una ubicación, se borran los tiempos asociados al punto.</p>
-      {!legs.length ? <p>Agrega una parada con pasajeros para capturar sus tiempos.</p> :
+      {!legs.length ? <p>Agrega una parada activa para capturar sus tiempos.</p> :
         <div className="table-scroll"><table>
           <thead><tr><th>Desde</th><th>Hasta</th><th>Minutos</th></tr></thead>
           <tbody>{legs.map(({ from, to, key }) => <tr key={key}>
@@ -56,6 +58,11 @@ export function TimeMatrix({ scenario, onChange, matrixRef }) {
 
 export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onRemove, matrixRef }) {
   const { destination, stops, fleet } = scenario
+  const words = labels(scenario)
+  const cold = scenario.mode === 'cold'
+  function editVehicle(id, changes) {
+    onChange({ catalog: catalog(scenario).map(v => v.id === id ? { ...v, ...changes } : v) })
+  }
   const edit = (key) => (event) => onChange({ [key]: event.target.value })
   const passengers = stops.reduce((total, stop) => total + (Number(stop.passengers) || 0), 0)
 
@@ -63,7 +70,7 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
     <section className="panel" aria-labelledby="scenario-heading">
       <div className="panel-heading">
         <span className="section-icon"><Clock3 size={20} /></span>
-        <div><h2 id="scenario-heading">Destino y turno</h2><p>Define dónde y a qué hora debe llegar el personal.</p></div>
+        <div><h2 id="scenario-heading">Destino y horario</h2><p>Define el acceso exacto y la hora de llegada.</p></div>
       </div>
       <div className="form-body stacked">
         <Field label="Nombre del plan" value={scenario.title} onChange={edit('title')}
@@ -72,12 +79,12 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
           onChange={(event) => onPoint(destination.id, { name: event.target.value })} />
         <PointFields point={destination} label="destino" onPoint={onPoint} onSelect={onSelect} />
         <div className="field-grid">
-          <Field label="Hora del turno" type="time" value={scenario.shiftTime} onChange={edit('shiftTime')} />
+          <Field label={words.goal} type="time" value={scenario.shiftTime} onChange={edit('shiftTime')} />
           <Field label="Margen de llegada (min)" type="number" min="0" max="180"
             value={scenario.arrivalMargin} onChange={edit('arrivalMargin')} />
-          <Field label="Tiempo de ascenso (min)" type="number" min="0" max="60"
+          <Field label="Servicio por parada (min)" type="number" min="0" max="60"
             value={scenario.boardingTime} onChange={edit('boardingTime')} />
-          <Field label="Límite a bordo (min)" type="number" min="1" max="1440"
+          <Field label={words.time + " máximo (min)"} type="number" min="1" max="1440"
             value={scenario.maxRideTime} onChange={edit('maxRideTime')} placeholder="Opcional" />
         </div>
       </div>
@@ -86,19 +93,19 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
     <section className="panel" aria-labelledby="stops-heading">
       <div className="panel-heading">
         <span className="section-icon"><MapPin size={20} /></span>
-        <div className="grow"><h2 id="stops-heading">Puntos de ascenso</h2>
-          <p>{stops.length} {stops.length === 1 ? 'parada' : 'paradas'} · {passengers} pasajeros</p></div>
+        <div className="grow"><h2 id="stops-heading">{words.stop}</h2>
+          <p>{stops.length} {stops.length === 1 ? 'parada' : 'paradas'} · {passengers} {words.unit}</p></div>
         <button type="button" className="button secondary compact" onClick={onAdd} disabled={stops.length >= MAX_STOPS}>
           <Plus size={16} /> Agregar
         </button>
       </div>
       <div className="form-body stops">
-        {!stops.length && <p className="empty-text">Agrega las paradas y el número de personas que suben en cada una.</p>}
+        {!stops.length && <p className="empty-text">Agrega las paradas y la cantidad que se recoge en cada una.</p>}
         {stops.map((stop, i) => <div className="stop" key={stop.id}>
           <div className="stop-fields">
             <Field label={'Parada ' + (i + 1)} value={stop.name} maxLength={100} placeholder="Nombre"
               onChange={(event) => onPoint(stop.id, { name: event.target.value })} />
-            <Field label="Pasajeros" aria-label={'Pasajeros en parada ' + (i + 1)} type="number" min="0" max="999"
+            <Field label={words.unit} aria-label={words.unit + ' en parada ' + (i + 1)} type="number" min="0" max="999"
               value={stop.passengers} onChange={(event) => onPoint(stop.id, { passengers: event.target.value })} />
             <button type="button" className="icon-button remove" aria-label={'Eliminar parada ' + (i + 1)}
               onClick={() => onRemove(stop.id)}><Trash2 size={18} /></button>
@@ -113,10 +120,28 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
         <span className="section-icon"><BusFront size={20} /></span>
         <div><h2 id="fleet-heading">Flota disponible</h2><p>Indica cuántas unidades puedes asignar a este turno.</p></div>
       </div>
-      <div className="form-body field-grid">
-        {VEHICLE_TYPES.map(({ id, name, capacity }) => <Field key={id}
-          label={name + ' · ' + capacity + ' plazas'} type="number" min="0" max="20" value={fleet[id]}
-          onChange={(event) => onChange({ fleet: { ...fleet, [id]: event.target.value } })} />)}
+      <div className="form-body stacked">
+        {cold && <div className="field-grid">
+          <Field label="Peso uniforme por tarima (kg)" type="number" value={scenario.palletKg} onChange={edit('palletKg')} />
+          <Field label="Temperatura requerida (°C)" type="number" value={scenario.temperature} onChange={edit('temperature')} />
+        </div>}
+        {catalog(scenario).map((v, index) => <fieldset key={v.id} className="stop">
+          <legend>{v.name || 'Tipo de unidad'}</legend>
+          <div className="field-grid">
+            <Field label="Tipo de vehículo" value={v.name} onChange={e => editVehicle(v.id, { name: e.target.value })} />
+            <Field label="Unidades disponibles" type="number" min="0" max="20" value={fleet[v.id]}
+              onChange={e => onChange({ fleet: { ...fleet, [v.id]: e.target.value } })} />
+            <Field label={'Capacidad en ' + words.space} type="number" min="1" value={v.capacity}
+              onChange={e => editVehicle(v.id, { capacity: e.target.value })} />
+            {cold && <Field label="Carga útil (kg)" type="number" value={v.payloadKg} onChange={e => editVehicle(v.id, { payloadKg: e.target.value })} />}
+          </div>
+          {cold && <>
+            <label><input className="inline-check" type="checkbox" checked={v.refrigerated} onChange={e => editVehicle(v.id, { refrigerated: e.target.checked })} /> Refrigeración disponible</label>
+            {v.refrigerated && <div className="field-grid">{[['minTemp','Mínima (°C)'], ['maxTemp','Máxima (°C)']].map(([key,label]) =>
+              <Field key={key} label={label} type="number" value={v[key]} onChange={e => editVehicle(v.id, { [key]: e.target.value })} />)}</div>}
+            <small>{compatibleFleet(scenario)[index].capacity || 0} tarimas compatibles por unidad con este peso y temperatura.</small>
+          </>}
+        </fieldset>)}
       </div>
     </section>
 

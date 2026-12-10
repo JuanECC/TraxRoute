@@ -2,6 +2,8 @@ import { AlertCircle, ArrowRight, BusFront, CheckCircle2, Clock3, Users } from '
 import { formatClock } from './planner.js'
 import { routeColor } from './RouteMap.jsx'
 
+import { labels } from './operations.js'
+
 function Metric({ label, value, icon: Icon }) {
   return <div className="metric">
     <Icon size={18} />
@@ -9,20 +11,20 @@ function Metric({ label, value, icon: Icon }) {
   </div>
 }
 
-function RouteCard({ route, splitStops }) {
+function RouteCard({ route, splitStops, words }) {
   return <article className="route-card" style={{ '--route-color': routeColor(route.number) }}>
     <div className="route-heading">
       <div className="flex items-center gap-3">
         <span className="unit-icon"><BusFront size={19} /></span>
         <div>
           <h3>Unidad {route.number} · {route.name}</h3>
-          <p>{route.occupied} de {route.capacity} plazas ocupadas</p>
+          <p>{route.occupied} de {route.capacity} {words.space} en uso</p>
         </div>
       </div>
       <dl className="route-timings">
         <div><dt>Salida de primera parada</dt><dd>{formatClock(route.departureAt)}</dd></div>
         <div><dt>Llegada</dt><dd>{formatClock(route.arrival)}</dd></div>
-        <div><dt>Máximo a bordo</dt><dd>{route.maxRide} min</dd></div>
+        <div><dt>{words.time} máximo</dt><dd>{route.maxRide} min</dd></div>
         {route.distanceMeters != null && <div><dt>Distancia por carretera</dt>
           <dd>{(route.distanceMeters / 1000).toLocaleString('es-MX', { maximumFractionDigits: 1 })} km</dd>
         </div>}
@@ -30,7 +32,7 @@ function RouteCard({ route, splitStops }) {
     </div>
     <div className="table-scroll">
       <table>
-        <thead><tr><th>Parada</th><th>Recogida</th><th>Pasajeros</th><th>Tiempo a bordo</th></tr></thead>
+        <thead><tr><th>Parada</th><th>Recogida</th><th>{words.unit}</th><th>{words.time}</th></tr></thead>
         <tbody>{route.stops.map((stop, index) => <tr key={stop.id}>
           <td><div className="route-stop">
             <span className="stop-index">{index + 1}</span>
@@ -43,39 +45,57 @@ function RouteCard({ route, splitStops }) {
   </article>
 }
 
-export function Results({ result, resultsRef, actions }) {
+export function Results({ scenario, result, resultsRef, actions, onAlternative, onIncident }) {
+  const words = labels(scenario)
   return <div ref={resultsRef} className="results-anchor" tabIndex={-1}>
     {!result ? null : result.status !== 'ready'
       ? <section className="panel status-panel" aria-label="Diagnóstico del plan">
         <div className="result-title"><AlertCircle size={23} /><h2>El plan requiere ajustes</h2></div>
         <ul role="status">{result.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul>
         {result.summary && <div className="metrics">
-          <Metric label="Pasajeros" value={result.summary.passengers} icon={Users} />
-          <Metric label="Plazas disponibles" value={result.summary.availableSeats} icon={BusFront} />
-          <Metric label="Plazas faltantes" value={result.summary.shortfall} icon={AlertCircle} />
+          <Metric label={words.unit} value={result.summary.passengers} icon={Users} />
+          <Metric label="Capacidad compatible" value={result.summary.availableSeats} icon={BusFront} />
+          <Metric label={words.space + " faltantes"} value={result.summary.shortfall} icon={AlertCircle} />
         </div>}
       </section>
       : <section className="panel results-panel" aria-labelledby="results-heading">
         <div className="panel-heading results-heading">
           <span className="section-icon result-icon"><CheckCircle2 size={20} /></span>
-          <div className="grow"><h2 id="results-heading">Plan propuesto</h2><p>Se priorizan menos unidades y luego menor tiempo máximo a bordo.</p></div>
+          <div className="grow"><h2 id="results-heading">Plan propuesto</h2><p>Compara los planes que cumplen las reglas del escenario.</p></div>
           {actions}
         </div>
         <div className="results-body">
           {result.routing && <p className="routing-note">Horarios estimados con OSRM. Perfil de automóvil, sin tráfico en vivo.</p>}
           <div className="metrics">
-            <Metric label="Pasajeros asignados" value={result.summary.assigned} icon={Users} />
-            <Metric label="Plazas libres en el plan" value={result.summary.freeSeats} icon={BusFront} />
+            <Metric label={words.unit + " asignados/as"} value={result.summary.assigned} icon={Users} />
+            <Metric label={words.space + " libres"} value={result.summary.freeSeats} icon={BusFront} />
             <Metric label="Llegada objetivo" value={formatClock(result.arrival)} icon={Clock3} />
           </div>
-          {result.baseline && <div className="comparison">
-            <div className="grow"><strong>Máximo a bordo</strong>
+          {result.alternatives && <div>
+            <h3>Alternativas evaluadas</h3>
+            <div className="option-grid">{[['fleet','Menos unidades'], ['time','Menor tiempo máximo']].map(([id,title]) => {
+              const plan = result.alternatives[id]
+              const visits = plan.routes.flatMap(r => r.stops)
+              return <button type="button" key={id} aria-pressed={(result.selected ?? 'fleet') === id} onClick={() => onAlternative(id)}>
+                <strong>{title}</strong><span>{plan.routes.length} unidades · {plan.maxRide} min máx.</span>
+                <small>{new Set(visits.map(s => s.id)).size} paradas de recogida · {visits.length} visitas</small>
+              </button>
+            })}</div>
+            {result.alternatives.fleet.maxRide === result.alternatives.time.maxRide && <p>Ambos criterios alcanzan el mismo tiempo máximo.</p>}
+          </div>}
+          {result.baseline && (result.selected ?? 'fleet') === 'fleet' && <div className="comparison">
+            <div className="grow"><strong>{words.time} máximo</strong>
               <p>Orden de captura frente al plan propuesto, con la misma flota.</p>
               {!result.baseline.feasible && <p className="warning-text">El orden de captura excede el límite a bordo.</p>}
             </div>
             <span>{result.baseline.maxRide} min</span><ArrowRight size={16} /><strong>{result.plan.maxRide} min</strong>
           </div>}
-          {result.plan.routes.map((route) => <RouteCard key={route.number} route={route} splitStops={result.plan.splitStops} />)}
+          {result.plan.routes.map((route) => <RouteCard key={route.number} route={route} splitStops={result.plan.splitStops} words={words} />)}
+          <details><summary>Simular una baja de flota</summary>
+            <p>Retira una unidad del escenario y vuelve a calcular. Puedes restituirla en Flota disponible.</p>
+            {Array.from(new Map(result.plan.routes.map(r => [r.id,r])).values(), r =>
+              <button key={r.id} type="button" className="button secondary" onClick={() => onIncident(r.id)}>Retirar un {r.name}</button>)}
+          </details>
         </div>
       </section>}
   </div>

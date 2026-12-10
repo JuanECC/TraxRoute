@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { FolderInput, Route, Save } from 'lucide-react'
-import { createExample, createScenario, updatePoint } from './scenario.js'
+import { createScenario, updatePoint } from './scenario.js'
+import { modes, operationExample } from './operations.js'
 import { planScenario, validateScenario } from './planner.js'
 import { attachRoadGeometry, getRoadTimes, RoutingError, usesDemoRouter } from './roadRouting.js'
 import { RouteMap } from './RouteMap.jsx'
@@ -37,7 +38,7 @@ export default function App() {
   }
 
   function loadExample() {
-    editScenario(createExample())
+    editScenario(operationExample(scenario.mode ?? 'people'))
     setSelecting(null)
     if (matrixRef.current) matrixRef.current.open = false
   }
@@ -81,7 +82,9 @@ export default function App() {
     })
   }
 
-  async function generate() {
+  async function generate(input = scenario) {
+    const scenario = input
+    cancelRouting()
     setSaveFeedback('')
     if (scenario.routingMode !== 'road') {
       showResult(planScenario(scenario))
@@ -102,13 +105,14 @@ export default function App() {
     try {
       const times = await getRoadTimes(scenario, signal)
       const planned = planScenario({ ...scenario, times })
-      const next = planned.status === 'ready'
-        ? {
-          ...planned,
-          plan: await attachRoadGeometry(planned.plan, scenario, signal),
-          routing: { source: usesDemoRouter ? 'OSRM / FOSSGIS' : 'OSRM', calculatedAt: new Date().toISOString(), times },
-        }
-        : planned
+      let next = planned
+      if (planned.status === 'ready') {
+        const fleet = await attachRoadGeometry(planned.alternatives.fleet, scenario, signal)
+        const time = planned.alternatives.time === planned.alternatives.fleet ? fleet :
+          await attachRoadGeometry(planned.alternatives.time, scenario, signal)
+        next = { ...planned, plan: fleet, alternatives: { fleet, time },
+          routing: { source: usesDemoRouter ? 'OSRM / FOSSGIS' : 'OSRM', calculatedAt: new Date().toISOString(), times } }
+      }
       if (!signal.aborted) showResult(next)
     } catch (error) {
       if (!signal.aborted) {
@@ -173,13 +177,16 @@ export default function App() {
       <div className="workspace-heading">
         <div>
           <h1>Planeación de rutas</h1>
-          <p>Prepara las recogidas de personal para el próximo turno.</p>
+          <p>Asigna la flota, compara recorridos y prueba qué cambia si una unidad sale de servicio.</p>
         </div>
         <div className="workspace-actions">
           <button className="button secondary" type="button" onClick={loadExample}><FolderInput size={18} /> Cargar caso de ejemplo</button>
-          <button className="button primary" type="button" onClick={generate} disabled={routing}>Generar plan</button>
+          <button className="button primary" type="button" onClick={() => generate()} disabled={routing}>Generar plan</button>
         </div>
       </div>
+      <nav className="mode-bar" aria-label="Casos de operación">{Object.entries(modes).map(([id, mode]) =>
+        <button key={id} type="button" aria-pressed={(scenario.mode ?? 'people') === id}
+          onClick={() => { if ((scenario.mode ?? 'people') !== id) { editScenario(operationExample(id)); setSelecting(null) } }}>{mode.name}</button>)}</nav>
       <CloudPlans onToggle={toggleSaved} open={showSaved} {...saved} onLoad={loadSaved} />
       {routing && <p className="example-notice" role="status">Calculando tiempos y recorridos por carretera…</p>}
       {scenario.isExample && <p className="example-notice" role="status">
@@ -192,7 +199,10 @@ export default function App() {
           <div ref={mapRef} className="map-focus">
             <RouteMap scenario={scenario} selecting={selecting} onSelect={setSelecting} onPick={pickPoint} plan={result?.plan} routingSource={result?.routing?.source} />
           </div>
-          <Results result={result} resultsRef={resultsRef} actions={<>
+          <Results scenario={scenario} onAlternative={key => setResult(current => ({ ...current, selected: key,
+            plan: current.alternatives[key], summary: { ...current.summary, freeSeats: current.alternatives[key].usedSeats - current.summary.assigned } }))}
+            onIncident={id => { const next = { ...scenario, fleet: { ...scenario.fleet, [id]: Number(scenario.fleet[id]) - 1 } }; editScenario(next); void generate(next) }}
+            result={result} resultsRef={resultsRef} actions={<>
             <button type="button" className="button primary" onClick={persist} disabled={!cloudEnabled || saving} aria-describedby="save-status">
               <Save size={17} />{saving ? 'Guardando…' : 'Guardar plan'}
             </button>
