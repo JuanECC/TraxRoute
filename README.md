@@ -30,8 +30,8 @@ npm run preview
 En escritorio, la captura queda a la izquierda y el plan aparece debajo del mapa. En móvil, la captura, el mapa y el plan se leen en ese orden. Los recorridos conservan el mismo color de unidad en el mapa y en las tablas.
 
 1. Elige **Cargar caso de ejemplo** o captura tu propio destino, turno, paradas y unidades. Las coordenadas se pueden ingresar directamente o seleccionar en el mapa.
-2. Revisa **Matriz de tiempos**. Captura minutos de traslado para cada tramo dirigido entre paradas activas y desde cada parada al destino. Al mover un punto, se descartan los tiempos que lo conectaban con el resto.
-3. Elige **Generar plan**. Revisa el mapa esquemático, la comparación con el orden de captura y las tablas por unidad. Los horarios usan formato de 24 horas.
+2. En **Fuente de tiempos**, selecciona **Por carretera (OSRM)** o **Matriz manual**. En modo manual, captura los minutos de cada tramo dirigido. Al mover un punto, recaptura los tiempos que lo conectan.
+3. Elige **Generar plan**. Revisa el mapa, la comparación con el orden de captura y las tablas por unidad. El modo vial muestra la distancia de cada unidad y dibuja el recorrido por carretera. Los horarios usan formato de 24 horas.
 4. Con Firebase configurado, elige **Guardar plan**. Ve a **Planes guardados** para recuperar la captura y el resultado.
 
 ### Escenarios de verificación
@@ -41,9 +41,10 @@ En escritorio, la captura queda a la izquierda y el plan aparece debajo del mapa
 | Cargar el ejemplo y generar | 52 pasajeros, dos unidades, tres plazas libres y llegada objetivo a las 05:50. |
 | Cambiar la disponibilidad de vans a cero | La flota es insuficiente por 12 plazas. |
 | Borrar una coordenada de destino | Se solicita el punto exacto. Se conserva el diagnóstico de capacidad y quedan pendientes los recorridos y horarios. |
-| Mover una parada del ejemplo | Aparece la matriz con los tiempos que se deben recapturar. |
+| Mover una parada en modo manual y generar | Aparece la matriz con los tiempos que se deben recapturar. |
+| Mover una parada en modo vial con la configuración predeterminada | Se pide configurar una instancia OSRM propia. Los puntos nuevos quedan excluidos del servicio público. |
 | Ejecutar sin variables de Firebase | El modo demo genera planes. El botón de guardado aparece deshabilitado. |
-| Bloquear los mosaicos del mapa | Se conservan las líneas esquemáticas, los horarios y las tablas. |
+| Bloquear los mosaicos del mapa | Se conservan los recorridos, los horarios y las tablas. |
 
 ## Método de planeación
 
@@ -54,6 +55,12 @@ Con hasta seis paradas prueba todas sus permutaciones para generar repartos. Con
 Los horarios se calculan hacia atrás desde la hora del turno menos el margen. El tiempo máximo a bordo se mide desde el inicio del ascenso de cada grupo hasta la llegada al destino. La salida mostrada es desde el primer punto de ascenso. El modelo no incluye el desplazamiento del vehículo desde un patio o base.
 
 Entre los planes evaluados que cumplen las restricciones, se elige el de menos unidades, luego el de menor tiempo máximo a bordo y, como último desempate, el de menos plazas asignadas. La referencia con el orden de captura usa los mismos tipos y cantidades de unidades y respeta la secuencia de las paradas capturadas.
+
+## Ruteo por carretera
+
+TraxRoute consulta [OSRM](https://project-osrm.org/docs/v26.6.1/http) para obtener una matriz dirigida de duraciones con `table`. El motor convierte los segundos a minutos completos redondeando hacia arriba. Después consulta `route` para obtener la distancia y la geometría de las unidades seleccionadas. Leaflet dibuja esa geometría sobre OpenStreetMap. Si OSRM reporta un tramo inaccesible o falla la consulta, se muestra el motivo y el modo manual queda disponible.
+
+El [servidor público de demostración de FOSSGIS](https://routing.openstreetmap.de/about.html) funciona sin clave y solo se consulta con las coordenadas ya incluidas en el ejemplo. Para operar con tus propias ubicaciones, copia `.env.example` a `.env.local` y configura `VITE_OSRM_URL` con la URL base de una [instancia propia de OSRM](https://github.com/Project-OSRM/osrm-backend#using-docker). Debe cubrir la región y permitir solicitudes desde el origen de TraxRoute. Reinicia Vite o recompila la app. Si TraxRoute se sirve por HTTPS, la instancia debe estar disponible por HTTPS.
 
 ## Guardado en Firebase
 
@@ -69,7 +76,7 @@ Se guardan hasta 20 planes recientes en la lista, bajo `/users/{uid}/plans/{plan
 
 El equipo puede aplicar las mismas reglas a distintos turnos, detectar faltantes antes de autorizar un traslado y explicar qué cambió entre dos planes. El prototipo no mide ahorros reales.
 
-Las ubicaciones y los tiempos del ejemplo son ficticios. Las líneas del mapa unen puntos en orden y son esquemáticas. El prototipo no estima tráfico ni navegación vial. Admite un destino por escenario, hasta 12 paradas y hasta 20 unidades por tipo. La comparación emplea los tiempos ingresados, cuya calidad determina el resultado.
+Las ubicaciones del ejemplo y su matriz manual son de demostración. Las líneas punteadas corresponden al modo manual. OSRM usa la red vial disponible en OpenStreetMap y un perfil de automóvil. Para una operación de transporte de personal, valida restricciones de altura, peso y acceso de los autobuses, así como cierres temporales y tráfico en vivo. Admite un destino por escenario, hasta 12 paradas y hasta 20 unidades por tipo. La comparación emplea los tiempos ingresados, cuya calidad determina el resultado.
 
 La [bitácora de IA](BITACORA-IA.md) registra los prompts, el motivo de uso y las correcciones del equipo.
 

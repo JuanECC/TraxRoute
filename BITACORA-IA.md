@@ -53,3 +53,17 @@
 **Corrección aplicada.** La beta se centraba en generar una ruta de ejemplo. El plan operativo prioriza importar una ruta vigente y compararla con alternativas que se puedan revisar y aprobar. Se ajustó la interfaz con el verde y los grises identificados en la hoja de estilos pública de Traxión.
 
 **Verificación.** Se contrastó el alcance con las páginas públicas de Movilidad de Personas, LiPU y Traxi. El plan distingue los criterios de prueba de los resultados que aún requieren un piloto.
+
+## 6. Calcular recorridos por carretera
+
+**Prompt real, fragmento**
+
+> quisiera que se calculen por carreteras disponibles y haga un calculo, que herramienta pudso utilizar. gratuita, instalala y usala para mejorar la presiocion de mapeo deacuerdo al mapa
+
+**Por qué se usó.** Reemplazar los segmentos rectos y los tiempos de ejemplo con estimaciones obtenidas de la red vial.
+
+**Corrección aplicada.** Se integraron la matriz dirigida y la geometría de OSRM. El modo manual conserva su trazado esquemático y se identifica con líneas punteadas. El servidor público recibe únicamente los puntos de demostración que ya están en el código. Las ubicaciones propias requieren una instancia configurada para el proyecto.
+
+**Verificación.** Se comprobaron el redondeo de tiempos por sentido, el diagnóstico de tramos inaccesibles y que la configuración predeterminada bloquea ubicaciones propias antes de enviar una solicitud.
+
+En Playwright, el ejemplo consultó el servicio vial y mostró dos recorridos en escritorio y móvil. Las distancias devueltas fueron 74.5 y 72.1 km.
