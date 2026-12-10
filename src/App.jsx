@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArrowRight, FolderInput, Route, Save } from 'lucide-react'
+import { FolderInput, Route, Save } from 'lucide-react'
 import { createExample, createScenario, updatePoint } from './scenario.js'
 import { planScenario } from './planner.js'
 import { RouteMap } from './RouteMap.jsx'
@@ -121,11 +121,11 @@ export default function App() {
       <div className="workspace-heading">
         <div>
           <h1>Planeación de rutas</h1>
-          <p>Organiza el transporte de personal por turno.</p>
+          <p>Prepara las recogidas de personal para el próximo turno.</p>
         </div>
         <div className="workspace-actions">
           <button className="button secondary" type="button" onClick={loadExample}><FolderInput size={18} /> Cargar caso de ejemplo</button>
-          <button className="button primary" type="button" onClick={generate}>Generar plan <ArrowRight size={18} /></button>
+          <button className="button primary" type="button" onClick={generate}>Generar plan</button>
         </div>
       </div>
       <CloudPlans onToggle={toggleSaved} open={showSaved} {...saved} onLoad={loadSaved} />
@@ -135,16 +135,18 @@ export default function App() {
       <div className="planning-grid">
         <ScenarioForm scenario={scenario} onChange={editScenario} onPoint={editPoint} onSelect={selectPoint}
           onAdd={addStop} onRemove={removeStop} matrixRef={matrixRef} />
-        <div className="map-column" ref={mapRef}>
-          <RouteMap scenario={scenario} selecting={selecting} onSelect={setSelecting} onPick={pickPoint} plan={result?.plan} />
+        <div className="map-column">
+          <div ref={mapRef} className="map-focus">
+            <RouteMap scenario={scenario} selecting={selecting} onSelect={setSelecting} onPick={pickPoint} plan={result?.plan} />
+          </div>
+          <Results result={result} resultsRef={resultsRef} actions={<>
+            <button type="button" className="button primary" onClick={persist} disabled={!cloudEnabled || saving} aria-describedby="save-status">
+              <Save size={17} />{saving ? 'Guardando…' : 'Guardar plan'}
+            </button>
+            <p id="save-status" className="save-status" role="status">{cloudEnabled ? saveFeedback : 'Configura Firebase para guardar el plan.'}</p>
+          </>} />
         </div>
       </div>
-      <Results result={result} resultsRef={resultsRef} actions={<>
-        <button type="button" className="button primary" onClick={persist} disabled={!cloudEnabled || saving} aria-describedby="save-status">
-          <Save size={17} />{saving ? 'Guardando…' : 'Guardar plan'}
-        </button>
-        <p id="save-status" className="save-status" role="status">{cloudEnabled ? saveFeedback : 'Configura Firebase para guardar el plan.'}</p>
-      </>} />
     </main>
   </>
 }

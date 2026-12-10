@@ -29,8 +29,10 @@ function RouteCard({ route, splitStops }) {
       <table>
         <thead><tr><th>Parada</th><th>Recogida</th><th>Pasajeros</th><th>Tiempo a bordo</th></tr></thead>
         <tbody>{route.stops.map((stop, index) => <tr key={stop.id}>
-          <td><span className="stop-index">{index + 1}</span>{stop.name}
-            {splitStops.includes(stop.id) && <small className="split-label">Compartida</small>}</td>
+          <td><div className="route-stop">
+            <span className="stop-index">{index + 1}</span>
+            <span>{stop.name}{splitStops.includes(stop.id) && <small className="split-label">Compartida</small>}</span>
+          </div></td>
           <td>{formatClock(stop.pickupAt)}</td><td>{stop.passengers}</td><td>{stop.rideMinutes} min</td>
         </tr>)}</tbody>
       </table>

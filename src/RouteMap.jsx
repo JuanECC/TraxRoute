@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css'
 import { hasCoordinates } from './scenario.js'
 
 const mapCenter = [19.435, -99.10]
-const palette = ['#4338ca', '#087c6b', '#a84710', '#a12465', '#125784', '#8740ad', '#516c22', '#bd3547']
+const palette = ['#005d91', '#8d430d', '#087c6b', '#a12465', '#4338ca', '#8740ad', '#516c22', '#bd3547']
 export const routeColor = (number) => palette[(number - 1) % palette.length]
 const position = ({ lat, lng }) => [Number(lat), Number(lng)]
 
@@ -48,7 +48,7 @@ export function RouteMap({ scenario, selecting, onSelect, onPick, plan }) {
         <span className="section-icon"><MapPin size={20} /></span>
         <div className="min-w-0 grow">
           <h2 id="map-heading">Mapa de rutas</h2>
-          <p>Recorridos esquemáticos · tiempos de la matriz</p>
+          <p>Recorridos esquemáticos</p>
         </div>
       </div>
       <div className="map-control">
@@ -82,7 +82,7 @@ export function RouteMap({ scenario, selecting, onSelect, onPick, plan }) {
         {locations.map((point) => {
           const isDestination = point.id === destination.id
           const units = routes.filter((route) => route.stops.some(({ id }) => id === point.id))
-          const color = isDestination ? '#102944' : units.length === 1 ? routeColor(units[0].number) : '#45637e'
+          const color = isDestination ? '#163744' : units.length === 1 ? routeColor(units[0].number) : '#46645e'
           return <CircleMarker key={point.id} center={position(point)} radius={isDestination ? 8 : 6}
             interactive={!selecting} pathOptions={{ color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }}>
             <Popup>
