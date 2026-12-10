@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { divIcon } from 'leaflet'
+import { labels } from './operations.js'
 import { decode } from '@googlemaps/polyline-codec'
 import { Crosshair, MapPin, X } from 'lucide-react'
 import {
-  CircleMarker, MapContainer, Polyline, Popup, TileLayer, Tooltip, useMap, useMapEvents,
+  Marker, MapContainer, Polyline, Popup, TileLayer, Tooltip, useMap, useMapEvents,
 } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { hasCoordinates } from './scenario.js'
@@ -35,6 +37,8 @@ function CapturePoint({ selecting, onPick }) {
 
 export function RouteMap({ scenario, selecting, onSelect, onPick, plan, routingSource }) {
   const [tileUnavailable, setTileUnavailable] = useState(false)
+  const [focus, setFocus] = useState(0)
+  const words = labels(scenario)
   const { stops, destination } = scenario
   const points = [...stops, destination]
   const locations = points.filter(hasCoordinates)
@@ -47,13 +51,16 @@ export function RouteMap({ scenario, selecting, onSelect, onPick, plan, routingS
     return { ...route, coordinates }
   })
 
+  const chosen = routes.find(r => r.number === focus)
+  const visibleRoutes = chosen ? [chosen] : routes
+  const visiblePoints = chosen && !selecting ? locations.filter(p => p.id === destination.id || chosen.stops.some(s => s.id === p.id)) : locations
   return (
     <section className="panel map-panel" aria-labelledby="map-heading">
       <div className="panel-heading map-heading">
         <span className="section-icon"><MapPin size={20} /></span>
         <div className="min-w-0 grow">
           <h2 id="map-heading">Mapa de rutas</h2>
-          <p>{routingSource ? 'Recorridos por carretera' : plan ? 'Recorridos esquemáticos' : 'Puntos de ascenso y destino'}</p>
+          <p>{routingSource ? 'Recorridos por carretera' : plan ? 'Recorridos esquemáticos' : 'Paradas y destino'}</p>
         </div>
       </div>
       <div className="map-control">
@@ -68,36 +75,46 @@ export function RouteMap({ scenario, selecting, onSelect, onPick, plan, routingS
         <span>Selecciona en el mapa la ubicación de {target.id === destination.id ? 'destino' : (target.name || 'la parada')}.</span>
         <button type="button" className="icon-button" onClick={() => onSelect(null)} aria-label="Cancelar selección"><X size={17} /></button>
       </div>}
+      {routes.length > 0 && <div className="map-filters" aria-label="Recorrido visible">
+        <button aria-pressed={!chosen} onClick={() => setFocus(0)}>Todas las unidades</button>
+        {routes.map(r => <button key={r.number} aria-pressed={chosen?.number === r.number} onClick={() => setFocus(r.number)}>U{r.number} · {r.name}</button>)}
+      </div>}
       <MapContainer center={mapCenter} zoom={10} className={selecting ? 'route-map selecting' : 'route-map'} scrollWheelZoom={false}>
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           eventHandlers={{ tileerror: () => setTileUnavailable(true) }}
         />
-        <FitPoints coordinates={[...locations.map(position), ...routes.flatMap(({ coordinates }) => coordinates)]} selecting={selecting} />
+        <FitPoints coordinates={[...visiblePoints.map(position), ...visibleRoutes.flatMap(({ coordinates }) => coordinates)]} selecting={selecting} />
         <CapturePoint selecting={selecting} onPick={onPick} />
-        {routes.map((route) => {
+        {visibleRoutes.map((route) => {
           return route.coordinates.length > 1 && <Polyline
             key={route.number} positions={route.coordinates}
-            pathOptions={{ color: routeColor(route.number), weight: 4, opacity: 0.9, dashArray: routingSource ? undefined : '5 8' }}
+            pathOptions={{ color: routeColor(route.number), weight: 5, opacity: 0.95, dashArray: routingSource ? (!chosen && route.number % 2 === 0 ? '9 8' : undefined) : '5 8' }}
             interactive={!selecting}
           ><Tooltip sticky>Unidad {route.number} · {route.name}</Tooltip></Polyline>
         })}
-        {locations.map((point) => {
+        {visiblePoints.map((point) => {
           const isDestination = point.id === destination.id
           const units = routes.filter((route) => route.stops.some(({ id }) => id === point.id))
           const color = isDestination ? '#303236' : units.length === 1 ? routeColor(units[0].number) : '#53565a'
-          return <CircleMarker key={point.id} center={position(point)} radius={isDestination ? 8 : 6}
-            interactive={!selecting} pathOptions={{ color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }}>
+          const sequence = chosen?.stops.findIndex(s => s.id === point.id)
+          const shared = units.length > 1
+          const symbol = isDestination ? '⚑' : chosen ? sequence + 1 : shared ? '⇄' : stops.indexOf(point) + 1
+          const icon = divIcon({ className: 'route-pin', iconSize: [26,26], iconAnchor:[13,13],
+            html: '<span style="background:' + color + '" class="' + (isDestination ? 'destination' : '') + '">' + symbol + '</span>' })
+          return <Marker key={point.id} position={position(point)} icon={icon} interactive={!selecting}
+            title={point.name} alt={point.name || 'Punto operativo'}>
             <Popup>
               <strong>{point.name || (isDestination ? 'Destino' : 'Parada')}</strong>
-              {!isDestination && <div>{point.passengers || 0} pasajeros</div>}
-              {units.map((route) => <div key={route.number}>Unidad {route.number} · {route.stops.find(({ id }) => id === point.id).passengers} pasajeros</div>)}
+              {!isDestination && <div>{point.passengers || 0} {words.unit}</div>}
+              {units.map((route) => <div key={route.number}>Unidad {route.number} · {route.stops.find(({ id }) => id === point.id).passengers} {words.unit}</div>)}
             </Popup>
-          </CircleMarker>
+          </Marker>
         })}
       </MapContainer>
       <div className="map-footer">
+        <p className="symbol-key"><b>⚑</b> Destino　<b>⇄</b> Parada compartida　<b>①</b> {chosen ? 'Orden de visita' : 'Número de parada'}</p>
         {routingSource && <p>
           Ruteo <a href="https://project-osrm.org/">OSRM</a>
           {routingSource === 'OSRM / FOSSGIS' && <> vía <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a></>}
