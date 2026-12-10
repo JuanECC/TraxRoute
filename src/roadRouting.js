@@ -1,4 +1,4 @@
-import { activeStops, createExample, requiredTimes } from './scenario.js'
+import { activeStops, createExample, pairKey, requiredTimes } from './scenario.js'
 
 const demoEndpoint = 'https://routing.openstreetmap.de/routed-car'
 const privateEndpoint = import.meta.env?.VITE_OSRM_URL?.trim().replace(/\/+$/, '')
@@ -17,7 +17,7 @@ function request(service, points, options, signal) {
   if (usesDemoRouter && !locations.every((location) => demoCoordinates.has(location))) {
     throw new RoutingError('Para rutear ubicaciones propias, configura una instancia OSRM del proyecto o usa la matriz manual.')
   }
-  const query = new URLSearchParams({ generate_hints: 'false', ...options })
+  const query = new URLSearchParams({ generate_hints: 'false', radiuses: points.map(() => '150').join(';'), ...options })
   const url = (privateEndpoint || demoEndpoint) + '/' + service + '/v1/driving/' + locations.join(';') + '?' + query
   const pending = queue.then(async () => {
     signal.throwIfAborted()
@@ -74,7 +74,18 @@ export async function attachRoadGeometry(plan, scenario, signal) {
     if (!path?.geometry || !Number.isFinite(path.distance) || path.distance < 0) {
       throw new RoutingError('OSRM no devolvió el recorrido completo para la unidad ' + route.number + '.')
     }
-    routes.push({ ...route, roadPolyline: path.geometry, distanceMeters: path.distance })
+    const segments = roadSegments(points, path.legs)
+    routes.push({ ...route, roadPolyline: path.geometry, distanceMeters: path.distance, segments })
   }
   return { ...plan, routes }
+}
+
+export function roadSegments(points, legs) {
+  if (legs?.length !== points.length - 1) throw new RoutingError('OSRM devolvió un recorrido incompleto.')
+  return legs.map((leg, i) => {
+    if (!Number.isFinite(leg.duration) || leg.duration < 0 || !Number.isFinite(leg.distance) || leg.distance < 0)
+      throw new RoutingError('Falta una duración o distancia vial.')
+    return { key: pairKey(points[i].id, points[i + 1].id), to: points[i + 1].name,
+      minutes: Math.max(1, Math.ceil(leg.duration / 60)), meters: leg.distance }
+  })
 }

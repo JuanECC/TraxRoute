@@ -16,6 +16,7 @@ export default function App() {
   const [selecting, setSelecting] = useState(null)
   const [routing, setRouting] = useState(false)
   const routingRequest = useRef(null)
+  const [reserve, setReserve] = useState(null)
   const [saving, setSaving] = useState(false)
   const [saveFeedback, setSaveFeedback] = useState('')
   const [showSaved, setShowSaved] = useState(false)
@@ -32,6 +33,7 @@ export default function App() {
 
   function editScenario(update) {
     cancelRouting()
+    setReserve(null)
     setScenario((current) => typeof update === 'function' ? update(current) : { ...current, ...update })
     setResult(null)
     setSaveFeedback('')
@@ -104,15 +106,30 @@ export default function App() {
     setRouting(true)
     try {
       const times = await getRoadTimes(scenario, signal)
-      const planned = planScenario({ ...scenario, times })
-      let next = planned
-      if (planned.status === 'ready') {
+      let next
+      // Table selects candidates. Route confirms the durations along the drawn geometry.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const planned = planScenario({ ...scenario, times })
+        if (planned.status !== 'ready') { next = planned; break }
         const fleet = await attachRoadGeometry(planned.alternatives.fleet, scenario, signal)
         const time = planned.alternatives.time === planned.alternatives.fleet ? fleet :
           await attachRoadGeometry(planned.alternatives.time, scenario, signal)
-        next = { ...planned, plan: fleet, alternatives: { fleet, time },
-          routing: { source: usesDemoRouter ? 'OSRM / FOSSGIS' : 'OSRM', calculatedAt: new Date().toISOString(), times } }
+        const confirmed = new Map()
+        for (const route of [...fleet.routes, ...time.routes]) {
+          for (const leg of route.segments) {
+            if (confirmed.has(leg.key) && confirmed.get(leg.key) !== leg.minutes)
+              throw new RoutingError('El tiempo de un tramo cambia según la maniobra de paso. Confirma el acceso o usa tiempos manuales.')
+            confirmed.set(leg.key, leg.minutes)
+          }
+        }
+        if ([...confirmed].every(([key, minutes]) => times[key] === minutes)) {
+          next = { ...planned, plan: fleet, alternatives: { fleet, time },
+            routing: { source: usesDemoRouter ? 'OSRM / FOSSGIS' : 'OSRM', calculatedAt: new Date().toISOString(), times } }
+          break
+        }
+        Object.assign(times, Object.fromEntries(confirmed))
       }
+      if (!next) throw new RoutingError('El servicio vial devolvió tiempos variables. Revisa los accesos o usa la matriz manual.')
       if (!signal.aborted) showResult(next)
     } catch (error) {
       if (!signal.aborted) {
@@ -144,6 +161,7 @@ export default function App() {
 
   function loadSaved(stored) {
     cancelRouting()
+    setReserve(null)
     setScenario({ ...stored.scenario, routingMode: stored.scenario.routingMode ?? 'manual' })
     setResult(stored.result)
     setSelecting(null)
@@ -199,9 +217,14 @@ export default function App() {
           <div ref={mapRef} className="map-focus">
             <RouteMap scenario={scenario} selecting={selecting} onSelect={setSelecting} onPick={pickPoint} plan={result?.plan} routingSource={result?.routing?.source} />
           </div>
+          {reserve && !routing && <div className="comparison" role="status"><span>Baja simulada · {reserve.name}</span>
+            <button type="button" className="button secondary" onClick={() => {
+              const next = { ...scenario, fleet: { ...scenario.fleet, [reserve.id]: Number(scenario.fleet[reserve.id]) + 1 } }
+              editScenario(next); void generate(next)
+            }}>Restituir unidad y verificar plan</button></div>}
           <Results scenario={scenario} onAlternative={key => setResult(current => ({ ...current, selected: key,
             plan: current.alternatives[key], summary: { ...current.summary, freeSeats: current.alternatives[key].usedSeats - current.summary.assigned } }))}
-            onIncident={id => { const next = { ...scenario, fleet: { ...scenario.fleet, [id]: Number(scenario.fleet[id]) - 1 } }; editScenario(next); void generate(next) }}
+            onIncident={id => { const next = { ...scenario, fleet: { ...scenario.fleet, [id]: Number(scenario.fleet[id]) - 1 } }; editScenario(next); setReserve({ id, name: result.plan.routes.find(r => r.id === id).name }); void generate(next) }}
             result={result} resultsRef={resultsRef} actions={<>
             <button type="button" className="button primary" onClick={persist} disabled={!cloudEnabled || saving} aria-describedby="save-status">
               <Save size={17} />{saving ? 'Guardando…' : 'Guardar plan'}

@@ -42,6 +42,9 @@ function RouteCard({ route, splitStops, words }) {
         </tr>)}</tbody>
       </table>
     </div>
+    {route.segments && <details className="leg-list"><summary>Tramos por carretera</summary>
+      <ul>{route.segments.map((leg,i) => <li key={leg.key}>{route.stops[i].name} → {leg.to} · {(leg.meters / 1000).toFixed(1)} km · {leg.minutes} min</li>)}</ul>
+    </details>}
   </article>
 }
 
@@ -65,9 +68,9 @@ export function Results({ scenario, result, resultsRef, actions, onAlternative, 
           {actions}
         </div>
         <div className="results-body">
-          {result.routing && <p className="routing-note">Horarios estimados con OSRM. Perfil de automóvil, sin tráfico en vivo.</p>}
+          {result.routing && <p className="routing-note">Horarios estimados con OSRM. Perfil de automóvil, sin tráfico en vivo. En carga, confirma gálibos, pesos y accesos antes de despachar.</p>}
           <div className="metrics">
-            <Metric label={words.unit + " asignados/as"} value={result.summary.assigned} icon={Users} />
+            <Metric label={'Total de ' + words.unit} value={result.summary.assigned} icon={Users} />
             <Metric label={words.space + " libres"} value={result.summary.freeSeats} icon={BusFront} />
             <Metric label="Llegada objetivo" value={formatClock(result.arrival)} icon={Clock3} />
           </div>
@@ -86,7 +89,7 @@ export function Results({ scenario, result, resultsRef, actions, onAlternative, 
           {result.baseline && (result.selected ?? 'fleet') === 'fleet' && <div className="comparison">
             <div className="grow"><strong>{words.time} máximo</strong>
               <p>Orden de captura frente al plan propuesto, con la misma flota.</p>
-              {!result.baseline.feasible && <p className="warning-text">El orden de captura excede el límite a bordo.</p>}
+              {!result.baseline.feasible && <p className="warning-text">El orden de captura excede el límite de tiempo.</p>}
             </div>
             <span>{result.baseline.maxRide} min</span><ArrowRight size={16} /><strong>{result.plan.maxRide} min</strong>
           </div>}

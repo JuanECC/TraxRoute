@@ -29,3 +29,11 @@ test('bloquea ubicaciones propias antes de consultar el servidor público', asyn
   await assert.rejects(getRoadTimes(scenario, new AbortController().signal), /instancia OSRM del proyecto/)
   assert.equal(fetch.mock.calls.length, 0)
 })
+
+import { roadSegments } from '../src/roadRouting.js'
+test('conserva el sentido, la distancia y la duración del recorrido dibujado', () => {
+  const points = [{ id:'a', name:'Origen' }, { id:'b', name:'Andén' }]
+  assert.deepEqual(roadSegments(points,[{ duration:125, distance:820 }]),
+    [{ key:'a|b', to:'Andén', minutes:3, meters:820 }])
+  assert.throws(() => roadSegments(points,[]), /incompleto/)
+})
