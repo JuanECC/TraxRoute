@@ -67,3 +67,13 @@
 **Verificación.** Se comprobaron el redondeo de tiempos por sentido, el diagnóstico de tramos inaccesibles y que la configuración predeterminada bloquea ubicaciones propias antes de enviar una solicitud.
 
 En Playwright, el ejemplo consultó el servicio vial y mostró dos recorridos en escritorio y móvil. Las distancias devueltas fueron 74.5 y 72.1 km.
+
+## Escenarios de operación, alternativas y mapa por unidad
+
+**Prompt real (fragmento).** «ademas en el mapa mostrar simbologias reelevantes y calcular mejores tiempos por carreteras estaria bien, haz lo que mencionaste antes y lo q te propongo.»
+
+**Uso de IA.** Codex implementó los escenarios de personas, recolección refrigerada y paquetería, la comparación bajo restricciones, la simulación de baja y el desglose vial. Se usó para reutilizar el motor entre operaciones y verificar que el mapa y el horario correspondieran a la misma alternativa.
+
+**Correcciones.** El equipo señaló la poca legibilidad del recorrido y pidió cubrir actividades adicionales de Traxión. Durante la verificación, Codex corrigió el encuadre al redimensionar el mapa y la restauración completa de escenarios entre pestañas. No se registró validación operativa de Traxión.
+
+**Verificación.** Compilación con Vite y 14 pruebas del motor y del adaptador vial. Con Playwright se generó el ejemplo refrigerado con OSRM y se comprobó el diagnóstico de baja y restitución en modo manual. Se seleccionó una alternativa de paquetería y se comprobó el mapa por unidad en escritorio y móvil. En la consulta vial ficticia se observaron 9 tarimas, 2 unidades, 3 visitas y un máximo estimado de 95 minutos frente a 112 del orden de captura. Son estimaciones del ejemplo.

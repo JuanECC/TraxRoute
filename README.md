@@ -1,12 +1,16 @@
 # TraxRoute
 
-TraxRoute ayuda a quienes coordinan el transporte de personal a preparar y evaluar rutas de recogida con criterios comunes. Es un prototipo del **Eje 1, Planeación de rutas**, del Bécalos Traxión Tech Challenge de DEV.F, Bécalos y Fundación Traxión.
+TraxRoute ayuda a quienes coordinan las recogidas de personal, carga refrigerada y paquetería a preparar y evaluar rutas de recogida con criterios comunes. Es un prototipo del **Eje 1, Planeación de rutas**, del Bécalos Traxión Tech Challenge de DEV.F, Bécalos y Fundación Traxión.
 
 ## Qué resuelve
 
-El coordinador captura una operación con uno o varios puntos de ascenso y un destino. La aplicación comprueba si la flota alcanza, propone un reparto de pasajeros, calcula las horas de recogida y muestra qué grupos comparten una parada entre unidades. También compara el tiempo máximo a bordo del plan propuesto con el orden de captura, usando la misma combinación de tipos de vehículo.
+El coordinador define puntos de recolección, un destino común y dos tipos editables de unidad por operación. El motor explica la capacidad que falta, solicita el pin del acceso cuando corresponde y calcula visitas y tiempos por grupo. Los tres ejemplos son ficticios.
 
-El escenario del kickoff es un ejemplo editable. También se puede crear un caso desde cero para otra planta, turno, distribución de pasajeros o disponibilidad de flota.
+| Operación | Reglas del ejemplo | Qué probar |
+|---|---|---|
+| Movilidad de personas | Asientos, tiempo de ascenso y turno | Retirar la van y revisar las 12 plazas faltantes. |
+| Carga refrigerada | Tarimas de peso uniforme, carga útil, rango térmico y cita de andén | El rabón admite ocho tarimas de 450 kg por peso. Retirar uno deja una de nueve sin atender. La caja seca queda excluida. |
+| Paquetería | Paquetes de capacidad uniforme y hora de corte en un centro | Comparar una unidad con una alternativa que reduzca el máximo en ruta. |
 
 ## Arranque local
 
@@ -29,10 +33,13 @@ npm run preview
 
 En escritorio, la captura queda a la izquierda y el plan aparece debajo del mapa. En móvil, la captura, el mapa y el plan se leen en ese orden. Los recorridos conservan el mismo color de unidad en el mapa y en las tablas.
 
-1. Elige **Cargar caso de ejemplo** o captura tu propio destino, turno, paradas y unidades. Las coordenadas se pueden ingresar directamente o seleccionar en el mapa.
+1. Selecciona una operación. Cada pestaña conserva la captura durante la sesión. Elige **Cargar caso de ejemplo** o captura tu propio destino, turno, paradas y unidades. Las coordenadas se pueden ingresar directamente o seleccionar en el mapa.
 2. En **Fuente de tiempos**, selecciona **Por carretera (OSRM)** o **Matriz manual**. En modo manual, captura los minutos de cada tramo dirigido. Al mover un punto, recaptura los tiempos que lo conectan.
 3. Elige **Generar plan**. Revisa el mapa, la comparación con el orden de captura y las tablas por unidad. El modo vial muestra la distancia de cada unidad y dibuja el recorrido por carretera. Los horarios usan formato de 24 horas.
-4. Con Firebase configurado, elige **Guardar plan**. Ve a **Planes guardados** para recuperar la captura y el resultado.
+4. Selecciona **Menos unidades** o **Menor tiempo máximo**. Si indicas tarifas fijas por salida para los tipos disponibles compatibles, se habilita **Menor costo por salida**. Las alternativas pueden coincidir. El mapa y las tablas siguen la selección.
+5. Selecciona una unidad en el mapa para ver la secuencia numerada. La bandera indica el destino y la doble flecha identifica paradas compartidas en la vista conjunta. Abre **Tramos por carretera** para ver los kilómetros y minutos de cada tramo.
+6. En **Simular una baja de flota**, retira una unidad y revisa el diagnóstico. **Restituir unidad y verificar plan** vuelve a calcular con la disponibilidad recuperada.
+7. Con Firebase configurado, elige **Guardar plan**. Ve a **Planes guardados** para recuperar la captura y el resultado.
 
 ### Escenarios de verificación
 
@@ -48,17 +55,17 @@ En escritorio, la captura queda a la izquierda y el plan aparece debajo del mapa
 
 ## Método de planeación
 
-El motor se encuentra en `src/planner.js`. Valida ubicación, disponibilidad, capacidad, tiempos y, cuando se configura, el límite de tiempo a bordo. Combina autobuses de 40 plazas con vans de 15. Para cada combinación prueba llenar primero los autobuses y primero las vans. En cada orden candidato de paradas asigna pasajeros consecutivamente hasta completar la unidad, con la posibilidad de repartir una parada.
+El motor se encuentra en `src/planner.js`. Valida ubicación, disponibilidad, capacidad, tiempos y, cuando se configura, el límite de tiempo a bordo. El catálogo dispone de dos tipos editables. En carga, la capacidad efectiva es el menor valor entre las posiciones de tarima y la carga útil dividida entre el peso uniforme por tarima, redondeado hacia abajo. Solo participan unidades con refrigeración y un intervalo térmico compatible. El motor prueba ambos órdenes de tipos de unidad y reparte la demanda por llenado y por carga balanceada.
 
 Con hasta seis paradas prueba todas sus permutaciones para generar repartos. Con siete a doce usa órdenes de captura, cercanía al destino, demanda y vecino más cercano, junto con sus inversos. Una vez repartidos los pasajeros, también compara órdenes para cada vehículo. Es una búsqueda acotada sobre los repartos que genera el método. No garantiza encontrar el óptimo global entre todos los repartos posibles.
 
 Los horarios se calculan hacia atrás desde la hora del turno menos el margen. El tiempo máximo a bordo se mide desde el inicio del ascenso de cada grupo hasta la llegada al destino. La salida mostrada es desde el primer punto de ascenso. El modelo no incluye el desplazamiento del vehículo desde un patio o base.
 
-Entre los planes evaluados que cumplen las restricciones, se elige el de menos unidades, luego el de menor tiempo máximo a bordo y, como último desempate, el de menos plazas asignadas. La referencia con el orden de captura usa los mismos tipos y cantidades de unidades y respeta la secuencia de las paradas capturadas.
+Entre los planes evaluados que cumplen las restricciones, se elige el de menos unidades, luego el de menor tiempo máximo a bordo y, después el de menos visitas y finalmente el de menor capacidad asignada. Para tiempo y costo explora hasta una unidad adicional respecto del menor número viable encontrado. Un verificador independiente revisa asignaciones, disponibilidad, capacidad, horarios y demanda. La referencia con el orden de captura usa los mismos tipos y cantidades de unidades y respeta la secuencia de las paradas capturadas.
 
 ## Ruteo por carretera
 
-TraxRoute consulta [OSRM](https://project-osrm.org/docs/v26.6.1/http) para obtener una matriz dirigida de duraciones con `table`. El motor convierte los segundos a minutos completos redondeando hacia arriba. Después consulta `route` para obtener la distancia y la geometría de las unidades seleccionadas. Leaflet dibuja esa geometría sobre OpenStreetMap. Si OSRM reporta un tramo inaccesible o falla la consulta, se muestra el motivo y el modo manual queda disponible.
+TraxRoute consulta [OSRM](https://project-osrm.org/docs/v26.6.1/http) para obtener una matriz dirigida de duraciones con `table`. El motor convierte los segundos a minutos completos redondeando hacia arriba. Después consulta `route` para obtener la distancia y la geometría de las unidades seleccionadas. El cálculo limita el ajuste del pin a la red vial a 150 metros. Contrasta las duraciones de cada tramo dibujado con la matriz y vuelve a planear si difieren. Si los tiempos no convergen, presenta un diagnóstico. Leaflet dibuja la geometría sobre OpenStreetMap. Si OSRM reporta un tramo inaccesible o falla la consulta, se muestra el motivo y el modo manual queda disponible.
 
 El [servidor público de demostración de FOSSGIS](https://routing.openstreetmap.de/about.html) funciona sin clave y solo se consulta con las coordenadas ya incluidas en el ejemplo. Para operar con tus propias ubicaciones, copia `.env.example` a `.env.local` y configura `VITE_OSRM_URL` con la URL base de una [instancia propia de OSRM](https://github.com/Project-OSRM/osrm-backend#using-docker). Debe cubrir la región y permitir solicitudes desde el origen de TraxRoute. Reinicia Vite o recompila la app. Si TraxRoute se sirve por HTTPS, la instancia debe estar disponible por HTTPS.
 
@@ -76,7 +83,7 @@ Se guardan hasta 20 planes recientes en la lista, bajo `/users/{uid}/plans/{plan
 
 El equipo puede aplicar las mismas reglas a distintos turnos, detectar faltantes antes de autorizar un traslado y explicar qué cambió entre dos planes. El prototipo no mide ahorros reales.
 
-Las ubicaciones del ejemplo y su matriz manual son de demostración. Las líneas punteadas corresponden al modo manual. OSRM usa la red vial disponible en OpenStreetMap y un perfil de automóvil. Para una operación de transporte de personal, valida restricciones de altura, peso y acceso de los autobuses, así como cierres temporales y tráfico en vivo. Admite un destino por escenario, hasta 12 paradas y hasta 20 unidades por tipo. La comparación emplea los tiempos ingresados, cuya calidad determina el resultado.
+Las ubicaciones del ejemplo y su matriz manual son de demostración. En modo manual los trazos son rectos y esquemáticos. En la vista vial conjunta el patrón de línea ayuda a distinguir unidades que comparten carretera. OSRM usa la red vial disponible en OpenStreetMap y un perfil de automóvil. Para una operación de transporte de personal, valida restricciones de altura, peso y acceso de los autobuses, así como cierres temporales y tráfico en vivo. Admite un destino por escenario, hasta 12 paradas y hasta 20 unidades por tipo. La comparación emplea los tiempos ingresados, cuya calidad determina el resultado.
 
 La [bitácora de IA](BITACORA-IA.md) registra los prompts, el motivo de uso y las correcciones del equipo.
 
