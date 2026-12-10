@@ -1,0 +1,25 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/plans/{planId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function validPlan() {
+        let plan = request.resource.data;
+        return plan.keys().hasOnly(['title', 'schemaVersion', 'scenario', 'result', 'createdAt'])
+          && plan.title is string && plan.title.size() > 0 && plan.title.size() <= 120
+          && plan.schemaVersion == 1
+          && plan.scenario is map && plan.result is map
+          && plan.result.status == 'ready';
+      }
+
+      allow read, delete: if isOwner();
+      allow create: if isOwner() && validPlan() && request.resource.data.createdAt == request.time;
+      allow update: if isOwner() && validPlan()
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+  }
+}
