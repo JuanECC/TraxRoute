@@ -29,3 +29,15 @@
 **Por qué se usó.** Convertir la propuesta en un flujo que se pueda recorrer y probar. El texto completo especificó la captura, el mapa, el motor independiente, el guardado y los escenarios de aceptación.
 
 **Corrección aplicada.** La regla de invalidación de la matriz pasó a eliminar los tramos asociados a un punto cuando cambia su ubicación. Se agregó una prueba para comprobar que conserva los demás tramos. El guardado usa una sesión anónima y una ruta de Firestore por propietario. La escritura y recuperación en un proyecto real quedan pendientes de configurar y verificar.
+
+## 4. Rediseñar el panel de planeación
+
+**Prompt real**
+
+> comienza a mejorar el diseno utuilizando esa skill
+
+**Por qué se usó.** Aplicar `frontend-design` para definir la paleta, la tipografía y la composición antes de editar la interfaz de TraxRoute.
+
+**Corrección aplicada.** Se agruparon las secciones de captura y se colocaron los horarios debajo del mapa. La inspección móvil detectó que algunos horarios se partían entre líneas. Se ajustaron las columnas para conservar la lectura de la hora.
+
+**Verificación.** Se ejecutaron las pruebas del motor y la compilación. En navegador se verificaron el escenario de ejemplo, la falta de capacidad y de destino, el cambio de ubicación y el mapa sin mosaicos en 1440 y 390 píxeles.

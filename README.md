@@ -27,6 +27,8 @@ npm run preview
 
 ## Cómo usarlo
 
+En escritorio, la captura queda a la izquierda y el plan aparece debajo del mapa. En móvil, la captura, el mapa y el plan se leen en ese orden. Los recorridos conservan el mismo color de unidad en el mapa y en las tablas.
+
 1. Elige **Cargar caso de ejemplo** o captura tu propio destino, turno, paradas y unidades. Las coordenadas se pueden ingresar directamente o seleccionar en el mapa.
 2. Revisa **Matriz de tiempos**. Captura minutos de traslado para cada tramo dirigido entre paradas activas y desde cada parada al destino. Al mover un punto, se descartan los tiempos que lo conectaban con el resto.
 3. Elige **Generar plan**. Revisa el mapa esquemático, la comparación con el orden de captura y las tablas por unidad. Los horarios usan formato de 24 horas.
