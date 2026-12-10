@@ -97,3 +97,11 @@ En Playwright, el ejemplo consultó el servicio vial y mostró dos recorridos en
 **Corrección del equipo.** El equipo señaló problemas de jerarquía y despliegue. Codex revisó las capturas y retiró del resultado el control de guardado deshabilitado cuando Firebase no está configurado.
 
 **Verificación.** Compilación y 15 pruebas automatizadas. En Playwright se comprobó la carga de la prueba integral, selección de alternativa, despliegue de itinerarios y acceso al mapa a 1440, 820, 390 y 320 píxeles sin desborde horizontal. Se revisó visualmente la captura móvil.
+
+## Ejemplo inicial de Movilidad de personas
+
+**Prompt real.** «movilidad de p[ersonas no hace nada»
+
+**Uso de IA y corrección del equipo.** El usuario mostró el escenario inicial con cero paradas. Codex cambió el inicio para cargar el ejemplo ficticio existente de 52 personas.
+
+**Verificación.** Compilación y 15 pruebas automatizadas. En el navegador móvil se cambió de operación, se regresó a personas y se generó el plan por OSRM sin cargar el ejemplo manualmente. Se observaron dos unidades, cinco paradas y seis visitas.

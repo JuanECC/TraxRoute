@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { FolderInput, Route, Save } from 'lucide-react'
-import { createScenario, updatePoint } from './scenario.js'
+import { updatePoint } from './scenario.js'
 import { createIntegralDemo, modes, operationExample } from './operations.js'
 import { planScenario, validateScenario } from './planner.js'
 import { attachRoadGeometry, getRoadTimes, RoutingError, usesDemoRouter } from './roadRouting.js'
@@ -11,7 +11,7 @@ import { CloudPlans } from './CloudPlans.jsx'
 import { cloudEnabled, listPlans, savePlan } from './storage.js'
 
 export default function App() {
-  const [scenario, setScenario] = useState(createScenario)
+  const [scenario, setScenario] = useState(() => operationExample('people'))
   const [result, setResult] = useState(null)
   const [selecting, setSelecting] = useState(null)
   const [routing, setRouting] = useState(false)
