@@ -119,13 +119,13 @@ function evaluateFleet(fleet, order, settings, optimizeOrder, spread = false) {
     }
   }
   return {
-    routes, maxRide, usedSeats,
+    routes, maxRide, usedSeats, visits: routes.reduce((sum, r) => sum + r.stops.length, 0),
     splitStops: [...occupancyByStop].filter(([, count]) => count > 1).map(([id]) => id),
   }
 }
 
 function compare(a, b) {
-  return a.routes.length - b.routes.length || a.maxRide - b.maxRide || a.usedSeats - b.usedSeats
+  return a.routes.length - b.routes.length || a.maxRide - b.maxRide || a.visits - b.visits || a.usedSeats - b.usedSeats
 }
 
 function candidateFleets(scenario, size, passengers) {

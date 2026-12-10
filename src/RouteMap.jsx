@@ -20,8 +20,15 @@ function FitPoints({ coordinates, selecting }) {
   useEffect(() => {
     if (selecting) return
     const points = JSON.parse(signature)
-    if (points.length) map.fitBounds(points, { padding: [34, 34], maxZoom: 14, animate: false })
-    else map.setView(mapCenter, 10)
+    function fit() {
+      map.invalidateSize({ pan: false })
+      if (points.length) map.fitBounds(points, { padding: [36, 36], maxZoom: 14, animate: false })
+      else map.setView(mapCenter, 10)
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(map.getContainer())
+    return () => observer.disconnect()
   }, [map, signature, selecting])
   return null
 }
@@ -122,7 +129,7 @@ export function RouteMap({ scenario, selecting, onSelect, onPick, plan, routingS
           {' · '}<a href="https://www.openstreetmap.org/fixthemap">Reportar un error del mapa</a>
         </p>}
         {tileUnavailable && <p role="status">Parte del mapa base no está disponible. Los recorridos calculados siguen visibles.</p>}
-        {routes.length ? <div className="route-key">{routes.map((route) => <span key={route.number}>
+        {routes.length ? <div className="route-key">{visibleRoutes.map((route) => <span key={route.number}>
           <i style={{ background: routeColor(route.number) }} />Unidad {route.number} · {route.name}
         </span>)}</div> : <span>{locations.length ? locations.length + ' puntos ubicados' : 'Ubica el destino y las paradas para verlos aquí.'}</span>}
       </div>

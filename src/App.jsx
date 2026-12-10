@@ -21,6 +21,7 @@ export default function App() {
   const [saveFeedback, setSaveFeedback] = useState('')
   const [showSaved, setShowSaved] = useState(false)
   const [saved, setSaved] = useState({ plans: [], loading: false, failure: false })
+  const drafts = useRef({})
   const mapRef = useRef(null)
   const matrixRef = useRef(null)
   const resultsRef = useRef(null)
@@ -204,7 +205,7 @@ export default function App() {
       </div>
       <nav className="mode-bar" aria-label="Casos de operación">{Object.entries(modes).map(([id, mode]) =>
         <button key={id} type="button" aria-pressed={(scenario.mode ?? 'people') === id}
-          onClick={() => { if ((scenario.mode ?? 'people') !== id) { editScenario(operationExample(id)); setSelecting(null) } }}>{mode.name}</button>)}</nav>
+          onClick={() => { if ((scenario.mode ?? 'people') !== id) { drafts.current[scenario.mode ?? 'people'] = scenario; editScenario(drafts.current[id] ?? operationExample(id)); setSelecting(null) } }}>{mode.name}</button>)}</nav>
       <CloudPlans onToggle={toggleSaved} open={showSaved} {...saved} onLoad={loadSaved} />
       {routing && <p className="example-notice" role="status">Calculando tiempos y recorridos por carretera…</p>}
       {scenario.isExample && <p className="example-notice" role="status">
