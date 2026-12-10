@@ -1,25 +1,31 @@
 import {
   activeStops, hasCoordinates, isIntegerInRange, pairKey, requiredTimes,
-  MAX_STOPS, MAX_VEHICLES_PER_TYPE, VEHICLE_TYPES,
+  MAX_STOPS, MAX_VEHICLES_PER_TYPE,
 } from './scenario.js'
+
+import { catalog, compatibleFleet, labels } from './operations.js'
 
 function capacitySummary(scenario) {
   const passengers = scenario.stops.reduce((sum, stop) => sum + Number(stop.passengers), 0)
-  const availableSeats = VEHICLE_TYPES.reduce((sum, { id, capacity }) =>
+  const availableSeats = compatibleFleet(scenario).reduce((sum, { id, capacity }) =>
     sum + Number(scenario.fleet[id]) * capacity, 0)
   return { passengers, availableSeats, shortfall: Math.max(0, passengers - availableSeats) }
 }
 
-function allocate(stops, fleet) {
+function allocate(stops, fleet, spread) {
   let cursor = 0
   let passengersLeft = stops[0].passengers
-  return fleet.flatMap((vehicle) => {
-    let free = vehicle.capacity
+  let remaining = stops.reduce((sum, stop) => sum + stop.passengers, 0)
+  let remainingCapacity = fleet.reduce((sum, v) => sum + v.capacity, 0)
+  return fleet.flatMap((vehicle, index) => {
+    remainingCapacity -= vehicle.capacity
+    let free = spread ? Math.min(vehicle.capacity, Math.max(remaining - remainingCapacity, Math.ceil(remaining / (fleet.length - index)))) : vehicle.capacity
     const pickups = []
     while (free > 0 && cursor < stops.length) {
       const stop = stops[cursor]
       const passengers = Math.min(free, passengersLeft)
       pickups.push({ id: stop.id, name: stop.name, passengers })
+      remaining -= passengers
       free -= passengers
       passengersLeft -= passengers
       if (passengersLeft === 0) {
@@ -96,9 +102,9 @@ function schedule(order, destination, arrival, boarding, minutes) {
   }
 }
 
-function evaluateFleet(fleet, order, settings, optimizeOrder) {
+function evaluateFleet(fleet, order, settings, optimizeOrder, spread = false) {
   const { destination, arrival, boarding, minutes, cache } = settings
-  const routes = allocate(order, fleet).map(({ pickups, ...vehicle }, index) => ({
+  const routes = allocate(order, fleet, spread).map(({ pickups, ...vehicle }, index) => ({
     ...vehicle,
     ...schedule(optimizeOrder ? shortestOrder(pickups, destination, minutes, cache) : pickups,
       destination, arrival, boarding, minutes),
@@ -123,11 +129,11 @@ function compare(a, b) {
 }
 
 function candidateFleets(scenario, size, passengers) {
-  const [bus, van] = VEHICLE_TYPES
+  const [bus, van] = compatibleFleet(scenario)
   const fleets = []
   for (let buses = Math.min(size, Number(scenario.fleet.bus)); buses >= 0; buses--) {
     const vans = size - buses
-    if (vans > Number(scenario.fleet.van) || buses * bus.capacity + vans * van.capacity < passengers) continue
+    if ((buses && !bus.capacity) || (vans && !van.capacity) || vans > Number(scenario.fleet.van) || buses * bus.capacity + vans * van.capacity < passengers) continue
     const busesFirst = [...Array(buses).fill(bus), ...Array(vans).fill(van)]
     fleets.push(busesFirst)
     if (buses && vans) fleets.push([...busesFirst].reverse())
@@ -139,9 +145,11 @@ export function validateScenario(scenario) {
   const { stops, fleet, destination, shiftTime, arrivalMargin, boardingTime, maxRideTime } = scenario
   const issues = []
   if (stops.length > MAX_STOPS || stops.some(({ passengers }) => !isIntegerInRange(passengers, 0, 999))) {
-    issues.push('Revisa los pasajeros por parada. Ingresa enteros entre 0 y 999.')
+    issues.push('Revisa la cantidad por parada. Ingresa enteros entre 0 y 999.')
   }
-  if (VEHICLE_TYPES.some(({ id }) => !isIntegerInRange(fleet[id], 0, MAX_VEHICLES_PER_TYPE))) {
+  if (catalog(scenario).some(({ capacity, name }) => !name.trim() || !isIntegerInRange(capacity, 1, 9999))) issues.push('Revisa el nombre y la capacidad de cada vehículo.')
+  if (scenario.mode === 'cold' && (!isIntegerInRange(scenario.palletKg, 1, 99999) || !isIntegerInRange(scenario.temperature, -60, 60) || catalog(scenario).some(v => !isIntegerInRange(v.payloadKg, 1, 999999) || (v.refrigerated && (!isIntegerInRange(v.minTemp, -60, 60) || !isIntegerInRange(v.maxTemp, -60, 60) || Number(v.minTemp) > Number(v.maxTemp)))))) issues.push('Revisa el peso por tarima, la carga útil y el intervalo térmico.')
+  if (catalog(scenario).some(({ id }) => !isIntegerInRange(fleet[id], 0, MAX_VEHICLES_PER_TYPE))) {
     issues.push('Indica una cantidad válida de unidades por tipo, entre 0 y 20.')
   }
   if (issues.length) return { status: 'invalid', issues }
@@ -149,18 +157,18 @@ export function validateScenario(scenario) {
   const summary = capacitySummary(scenario)
   const locationIssues = []
   if (!destination.name.trim() || !hasCoordinates(destination)) {
-    locationIssues.push('Indica la dirección o el pin exacto del destino antes de calcular recorridos y horarios.')
+    locationIssues.push('¿Cuál es la dirección o el pin exacto del ' + labels(scenario).access + '?')
   }
   const demand = activeStops(scenario).map((stop) => ({ ...stop, passengers: Number(stop.passengers) }))
   for (const stop of demand) {
     if (!stop.name.trim() || !hasCoordinates(stop)) {
-      locationIssues.push('Completa el nombre y las coordenadas de ' + (stop.name.trim() || 'cada parada con pasajeros') + '.')
+      locationIssues.push('Completa el nombre y las coordenadas de ' + (stop.name.trim() || 'cada parada activa') + '.')
     }
   }
   if (summary.shortfall) {
-    issues.push('Faltan ' + summary.shortfall + ' plazas. La flota disponible es insuficiente.')
+    issues.push('Faltan ' + summary.shortfall + ' ' + labels(scenario).space + ' de capacidad compatible. Revisa las unidades disponibles.')
   }
-  if (!summary.passengers) issues.push('Agrega al menos una parada con pasajeros.')
+  if (!summary.passengers) issues.push('Agrega al menos una parada con demanda.')
   if (issues.length || locationIssues.length) {
     return { status: summary.shortfall ? 'insufficient' : 'incomplete', issues: [...issues, ...locationIssues], summary }
   }
@@ -195,18 +203,23 @@ export function planScenario(scenario) {
   }
   const maxAllowed = maxRideTime === '' ? Infinity : Number(maxRideTime)
   const orders = candidateOrders(demand, destination.id, settings.minutes)
-  const maxUnits = Number(fleet.bus) + Number(fleet.van)
+  const available = compatibleFleet(scenario).filter(v => v.capacity && Number(fleet[v.id]))
+  const minSize = Math.ceil(summary.passengers / Math.max(...available.map(v => v.capacity)))
+  const maxUnits = available.reduce((sum, v) => sum + Number(fleet[v.id]), 0)
 
   let best
+  let fastest
   let baseline
-  for (let size = Math.ceil(summary.passengers / VEHICLE_TYPES[0].capacity); size <= maxUnits; size++) {
+  for (let size = minSize; size <= maxUnits; size++) {
     for (const vehicles of candidateFleets(scenario, size, summary.passengers)) {
-      for (const order of orders) {
-        const result = evaluateFleet(vehicles, order, settings, true)
-        if (result.maxRide <= maxAllowed && (!best || compare(result, best) < 0)) best = result
+      for (const order of orders) for (const spread of [false, true]) {
+        const result = evaluateFleet(vehicles, order, settings, true, spread)
+        if (result.maxRide > maxAllowed) continue
+        if (!best || compare(result, best) < 0) best = result
+        if (!fastest || result.maxRide < fastest.maxRide || (result.maxRide === fastest.maxRide && compare(result, fastest) < 0)) fastest = result
       }
     }
-    if (best) {
+    if (best && !baseline) {
       const baselineFleets = candidateFleets(scenario, size, summary.passengers)
         .filter((vehicles) => vehicles.filter(({ id }) => id === 'bus').length
           === best.routes.filter(({ id }) => id === 'bus').length)
@@ -214,17 +227,19 @@ export function planScenario(scenario) {
         const result = evaluateFleet(vehicles, demand, settings, false)
         if (!baseline || compare(result, baseline) < 0) baseline = result
       }
-      break
     }
+    if (best && size >= best.routes.length + 1) break
   }
 
   if (!best) {
     return { status: 'infeasible', issues: ['Ningún plan evaluado cumple el tiempo máximo a bordo.'], summary }
   }
+  for (const plan of [best, fastest]) verifyPlan(scenario, plan, settings.arrival)
   return {
     status: 'ready',
     arrival: settings.arrival,
     summary: { ...summary, assigned: summary.passengers, freeSeats: best.usedSeats - summary.passengers },
+    alternatives: { fleet: best, time: fastest },
     plan: best,
     baseline: baseline ? { ...baseline, feasible: baseline.maxRide <= maxAllowed } : null,
   }
@@ -237,4 +252,25 @@ export function formatClock(minutes) {
   const minute = String(normalized % 60).padStart(2, '0')
   const offset = days === -1 ? ' · día anterior' : days < -1 ? ' · ' + Math.abs(days) + ' días antes' : ''
   return hour + ':' + minute + offset
+}
+
+export function verifyPlan(scenario, plan, arrival) {
+  const remaining = new Map(activeStops(scenario).map(stop => [stop.id, Number(stop.passengers)]))
+  const fleet = { ...scenario.fleet }
+  for (const route of plan.routes) {
+    const vehicle = compatibleFleet(scenario).find(v => v.id === route.id)
+    const total = route.stops.reduce((sum, stop) => sum + stop.passengers, 0)
+    if (!vehicle || --fleet[route.id] < 0 || total > vehicle.capacity || total !== route.occupied || route.arrival !== arrival)
+      throw new Error('Asignación incompatible con la flota o la llegada.')
+    route.stops.forEach((stop, i) => {
+      const next = route.stops[i + 1]
+      const leg = Number(scenario.times[pairKey(stop.id, next?.id ?? scenario.destination.id)])
+      if (!remaining.has(stop.id) || !Number.isInteger(stop.passengers) || stop.passengers < 1 ||
+          stop.pickupAt + Number(scenario.boardingTime) + leg !== (next?.pickupAt ?? arrival) ||
+          stop.rideMinutes !== arrival - stop.pickupAt || (scenario.maxRideTime !== '' && stop.rideMinutes > Number(scenario.maxRideTime)))
+        throw new Error('Horario o demanda incompatible con el escenario.')
+      remaining.set(stop.id, remaining.get(stop.id) - stop.passengers)
+    })
+  }
+  if ([...remaining.values()].some(Boolean)) throw new Error('La demanda asignada difiere de la solicitada.')
 }

@@ -72,3 +72,25 @@ test('las recogidas antes de medianoche llevan día anterior', () => {
   const result = planScenario(scenario)
   assert.match(formatClock(result.plan.routes[0].pickupAt), /día anterior/)
 })
+
+import { operationExample } from '../src/operations.js'
+import { verifyPlan } from '../src/planner.js'
+
+test('la refrigeración y el peso limitan las tarimas por unidad', () => {
+  const scenario = operationExample('cold')
+  const result = planScenario(scenario)
+  assert.deepEqual(result.plan.routes.map(r => [r.name, r.capacity]), Array(2).fill(['Rabón refrigerado', 8]))
+  scenario.fleet.bus = 1
+  assert.equal(planScenario(scenario).summary.shortfall, 1)
+  scenario.temperature = -10
+  assert.equal(planScenario(scenario).summary.shortfall, 9)
+})
+
+test('el corte de paquetería permite comparar flota y tiempo y auditar la asignación', () => {
+  const scenario = operationExample('parcel')
+  const result = planScenario(scenario)
+  assert.equal(result.plan.routes.length, 1)
+  assert.ok(result.alternatives.time.maxRide < result.plan.maxRide)
+  result.plan.routes[0].stops[0].pickupAt++
+  assert.throws(() => verifyPlan(scenario, result.plan, result.arrival))
+})
