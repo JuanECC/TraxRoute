@@ -1,15 +1,21 @@
 import { useRef, useState } from 'react'
-import { ArrowRight, FolderInput, Route } from 'lucide-react'
+import { ArrowRight, FolderInput, Route, Save } from 'lucide-react'
 import { createExample, createScenario, updatePoint } from './scenario.js'
 import { planScenario } from './planner.js'
 import { RouteMap } from './RouteMap.jsx'
 import { ScenarioForm } from './ScenarioForm.jsx'
 import { Results } from './Results.jsx'
+import { CloudPlans } from './CloudPlans.jsx'
+import { cloudEnabled, listPlans, savePlan } from './storage.js'
 
 export default function App() {
   const [scenario, setScenario] = useState(createScenario)
   const [result, setResult] = useState(null)
   const [selecting, setSelecting] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [saveFeedback, setSaveFeedback] = useState('')
+  const [showSaved, setShowSaved] = useState(false)
+  const [saved, setSaved] = useState({ plans: [], loading: false, failure: false })
   const mapRef = useRef(null)
   const matrixRef = useRef(null)
   const resultsRef = useRef(null)
@@ -17,6 +23,7 @@ export default function App() {
   function editScenario(update) {
     setScenario((current) => typeof update === 'function' ? update(current) : { ...current, ...update })
     setResult(null)
+    setSaveFeedback('')
   }
 
   function loadExample() {
@@ -56,6 +63,7 @@ export default function App() {
   }
 
   function generate() {
+    setSaveFeedback('')
     const next = planScenario(scenario)
     setResult(next)
     if (next.issues?.some((issue) => issue.includes('matriz'))) matrixRef.current.open = true
@@ -63,6 +71,43 @@ export default function App() {
       resultsRef.current?.focus({ preventScroll: true })
       resultsRef.current?.scrollIntoView({ block: 'start' })
     })
+  }
+
+  async function refreshSaved() {
+    setSaved({ plans: [], loading: true, failure: false })
+    try {
+      setSaved({ plans: await listPlans(), loading: false, failure: false })
+    } catch {
+      setSaved({ plans: [], loading: false, failure: true })
+    }
+  }
+
+  function toggleSaved() {
+    setShowSaved(!showSaved)
+    if (!showSaved && !saved.loading) void refreshSaved()
+  }
+
+  function loadSaved(stored) {
+    setScenario(stored.scenario)
+    setResult(stored.result)
+    setSelecting(null)
+    setSaveFeedback('')
+    setShowSaved(false)
+    if (matrixRef.current) matrixRef.current.open = false
+  }
+
+  async function persist() {
+    setSaving(true)
+    setSaveFeedback('')
+    try {
+      await savePlan(scenario, result)
+      setSaveFeedback('Plan guardado en la nube.')
+      if (showSaved) await refreshSaved()
+    } catch {
+      setSaveFeedback('No se pudo guardar el plan. Comprueba la conexión y la configuración de Firebase.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return <>
@@ -83,6 +128,7 @@ export default function App() {
           <button className="button primary" type="button" onClick={generate}>Generar plan <ArrowRight size={18} /></button>
         </div>
       </div>
+      <CloudPlans onToggle={toggleSaved} open={showSaved} {...saved} onLoad={loadSaved} />
       {scenario.isExample && <p className="example-notice" role="status">
         <strong>Caso ficticio.</strong> Las ubicaciones y los tiempos de traslado del ejemplo son simulados.
       </p>}
@@ -93,7 +139,12 @@ export default function App() {
           <RouteMap scenario={scenario} selecting={selecting} onSelect={setSelecting} onPick={pickPoint} plan={result?.plan} />
         </div>
       </div>
-      <Results result={result} resultsRef={resultsRef} />
+      <Results result={result} resultsRef={resultsRef} actions={<>
+        <button type="button" className="button primary" onClick={persist} disabled={!cloudEnabled || saving} aria-describedby="save-status">
+          <Save size={17} />{saving ? 'Guardando…' : 'Guardar plan'}
+        </button>
+        <p id="save-status" className="save-status" role="status">{cloudEnabled ? saveFeedback : 'Configura Firebase para guardar el plan.'}</p>
+      </>} />
     </main>
   </>
 }
