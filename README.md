@@ -33,7 +33,7 @@ npm run preview
 
 En escritorio, la captura y el mapa comparten la parte superior y el plan ocupa todo el ancho debajo. En móvil se muestran en una sola columna. Cada unidad muestra sus horarios y capacidad. Abre **Itinerario** para ver sus paradas o selecciona **Ver en mapa** para volver al recorrido. Los recorridos conservan el mismo color de unidad en el mapa y en las tablas.
 
-1. Al abrir TraxRoute, Movilidad de personas carga el ejemplo ficticio de 52 pasajeros. Puedes generar el plan de inmediato o editar los datos. Selecciona otra operación para probar su ejemplo. Cada pestaña conserva la captura durante la sesión. Abre **Cargar caso de ejemplo** y elige **Caso de ejemplo** para cargar los datos de la operación activa, o **Prueba integral** para cargar el escenario de cadena de frío con tarifas, cita de andén y límite de tránsito. También puedes capturar tu propio destino, turno, paradas y unidades. Las coordenadas se pueden ingresar directamente o seleccionar en el mapa.
+1. Al abrir TraxRoute, Movilidad de personas carga el ejemplo ficticio de 52 pasajeros. Puedes generar el plan de inmediato o editar los datos. Selecciona otra operación para probar su ejemplo. Cada pestaña conserva la captura durante la sesión. Abre **Cargar caso de ejemplo** y elige **Caso de ejemplo** para cargar los datos de la operación activa, o **Prueba integral** para cargar ocho puntos de la operación activa, con tarifas ficticias, un límite de tránsito y un reto de disponibilidad. También puedes capturar tu propio destino, turno, paradas y unidades. Las coordenadas se pueden ingresar directamente o seleccionar en el mapa.
 2. En **Fuente de tiempos**, selecciona **Por carretera (OSRM)** o **Matriz manual**. En modo manual, captura los minutos de cada tramo dirigido. Al mover un punto, recaptura los tiempos que lo conectan.
 3. Elige **Generar plan**. Revisa el mapa, la comparación con el orden de captura y las tablas por unidad. El modo vial muestra la distancia de cada unidad y dibuja el recorrido por carretera. Los horarios usan formato de 24 horas.
 4. Selecciona **Menos unidades** o **Menor tiempo máximo**. Si indicas tarifas fijas por salida para los tipos disponibles compatibles, se habilita **Menor costo por salida**. Las alternativas pueden coincidir. El mapa y las tablas siguen la selección.
@@ -46,7 +46,9 @@ En escritorio, la captura y el mapa comparten la parte superior y el plan ocupa 
 | Cambio | Resultado esperado |
 |---|---|
 | Cargar el ejemplo y generar | 52 pasajeros, dos unidades, tres plazas libres y llegada objetivo a las 05:50. |
-| Cargar la prueba integral y generar | 9 tarimas, 2 rabones, llegada objetivo a las 08:20 y costo fijo de 4,800 MXN. Retirar un rabón deja una tarima sin capacidad. Restituirlo permite volver a generar. |
+| Prueba integral de personas | 112 personas y ocho puntos. Retirar una van deja dos lugares sin cubrir. |
+| Prueba integral de carga refrigerada | 28 tarimas y ocho puntos. Cuatro rabones de hasta ocho tarimas cada uno. Retirar un rabón deja cuatro tarimas sin capacidad compatible aunque haya cajas secas disponibles. |
+| Prueba integral de paquetería | 114 paquetes y ocho puntos. Las tarifas permiten comparar menos unidades y menor costo. Retirar un camión permite recalcular con la flota restante. |
 | Cambiar la disponibilidad de vans a cero | La flota es insuficiente por 12 plazas. |
 | Borrar una coordenada de destino | Se solicita el punto exacto. Se conserva el diagnóstico de capacidad y quedan pendientes los recorridos y horarios. |
 | Mover una parada en modo manual y generar | Aparece la matriz con los tiempos que se deben recapturar. |
@@ -80,9 +82,17 @@ El [servidor público de demostración de FOSSGIS](https://routing.openstreetmap
 
 Se guardan hasta 20 planes recientes en la lista, bajo `/users/{uid}/plans/{planId}`. Las reglas limitan el acceso al UID de la sesión. La recuperación depende de conservar la sesión anónima en el mismo navegador. El modo demo funciona sin crear un proyecto Firebase.
 
-## Impacto esperado y límites
+## Cómo medir el impacto en Traxión
 
-El equipo puede aplicar las mismas reglas a distintos turnos, detectar faltantes antes de autorizar un traslado y explicar qué cambió entre dos planes. El prototipo no mide ahorros reales.
+Un piloto puede comparar el plan actual del equipo con el plan de TraxRoute para la misma demanda, flota, tarifa y horario. Durante el piloto, registra por separado las estimaciones de planeación y los resultados observados en los despachos.
+
+| Operación | Decisión de despacho | Métrica para el piloto |
+|---|---|---|
+| Personas | Anticipar faltantes de asientos y reorganizar las recogidas ante una baja. | Llegadas antes del turno, minutos máximos a bordo y tiempo para replanear. |
+| Refrigerada | Verificar capacidad por peso y temperatura antes de asignar vehículos. | Tarimas pendientes al cierre, citas cumplidas e incidencias térmicas medidas en tránsito. |
+| Paquetería | Decidir si una salida adicional compensa el costo o reduce el riesgo de incumplir el corte. | Costo real por paquete, paquetes recibidos antes del corte y minutos para replanear. |
+
+Los escenarios de demostración usan demanda, costos y horarios ficticios. La matriz manual de la prueba integral contiene tiempos simulados y el modo vial estima tiempos con OSRM. Un piloto con registros de despacho permitiría comprobar los efectos sobre costo y servicio.
 
 Las ubicaciones del ejemplo y su matriz manual son de demostración. En modo manual los trazos son rectos y esquemáticos. En la vista vial conjunta el patrón de línea ayuda a distinguir unidades que comparten carretera. OSRM usa la red vial disponible en OpenStreetMap y un perfil de automóvil. Para una operación de transporte de personal, valida restricciones de altura, peso y acceso de los autobuses, así como cierres temporales y tráfico en vivo. Admite un destino por escenario, hasta 12 paradas y hasta 20 unidades por tipo. La comparación emplea los tiempos ingresados, cuya calidad determina el resultado.
 

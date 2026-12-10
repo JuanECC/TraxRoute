@@ -104,10 +104,26 @@ test('compara tarifas capturadas y comprueba la apertura de recepción', () => {
   assert.equal(planScenario({ ...operationExample('cold'), dockOpen:'08:25' }).status, 'incomplete')
 })
 
-test('la prueba integral trae cita, tarifas y un faltante comprobable al retirar un rabón', () => {
-  const demo = createIntegralDemo()
-  const result = planScenario(demo)
-  assert.equal(result.plan.routes.length, 2)
-  assert.equal(result.alternatives.cost.cost, 4800)
-  assert.equal(planScenario({ ...demo, fleet: { ...demo.fleet, bus: 1 } }).summary.shortfall, 1)
+test('las pruebas integrales tienen ocho puntos y responden a la baja de la flota', () => {
+  for (const [mode, demand, vehicle, shortfall] of [
+    ['people', 112, 'van', 2], ['cold', 28, 'bus', 4], ['parcel', 114, 'bus', 0],
+  ]) {
+    const demo = createIntegralDemo(mode)
+    const result = planScenario(demo)
+    assert.equal(demo.stops.length, 8)
+    assert.equal(result.status, 'ready')
+    assert.equal(result.summary.assigned, demand)
+    const incident = planScenario({ ...demo, fleet: { ...demo.fleet, [vehicle]: demo.fleet[vehicle] - 1 } })
+    assert.equal(incident.summary.shortfall, shortfall)
+    if (mode === 'cold') {
+      assert.equal(result.plan.routes.length, 4)
+      assert.equal(result.alternatives.cost.cost, 9600)
+      assert.ok(result.plan.routes.every(route => route.id === 'bus' && route.occupied <= 8))
+    }
+    if (mode === 'parcel') {
+      assert.equal(incident.status, 'ready')
+      assert.ok(result.alternatives.cost.cost < result.plan.cost)
+      assert.ok(result.alternatives.time.maxRide < result.plan.maxRide)
+    }
+  }
 })

@@ -1,11 +1,12 @@
 import { activeStops, createExample, pairKey, requiredTimes } from './scenario.js'
+import { integralDemoPoints } from './operations.js'
 
 const demoEndpoint = 'https://routing.openstreetmap.de/routed-car'
 const privateEndpoint = import.meta.env?.VITE_OSRM_URL?.trim().replace(/\/+$/, '')
 export const usesDemoRouter = !privateEndpoint || privateEndpoint === demoEndpoint
 const demo = createExample()
 const coordinate = ({ lng, lat }) => Number(lng) + ',' + Number(lat)
-const demoCoordinates = new Set([...demo.stops, demo.destination].map(coordinate))
+const demoCoordinates = new Set([...demo.stops, demo.destination, ...integralDemoPoints].map(coordinate))
 const cache = new Map()
 let queue = Promise.resolve()
 let nextRequestAt = 0

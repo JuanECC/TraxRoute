@@ -42,10 +42,8 @@ export default function App() {
   }
 
   function loadExample(integral = false) {
-    const next = integral ? createIntegralDemo() : operationExample(scenario.mode ?? 'people')
-    if ((next.mode ?? 'people') !== (scenario.mode ?? 'people')) {
-      drafts.current[scenario.mode ?? 'people'] = scenario
-    }
+    const mode = scenario.mode ?? 'people'
+    const next = integral ? createIntegralDemo(mode) : operationExample(mode)
     editScenario(() => next)
     examplePickerRef.current.open = false
     examplePickerRef.current.querySelector('summary').focus()
@@ -223,7 +221,7 @@ export default function App() {
               </button>
               <button type="button" onClick={() => loadExample(true)}>
                 <strong>Prueba integral</strong>
-                <small>Carga refrigerada con tarifas, cita y simulación de baja</small>
+                <small>Ocho puntos, tarifas y una incidencia de la operación seleccionada</small>
               </button>
             </div>
           </details>
@@ -238,9 +236,9 @@ export default function App() {
       {scenario.isExample && <p className="example-notice" role="status">
         <strong>Caso ficticio.</strong> Los puntos son de demostración. Los tiempos de la matriz manual son simulados.
       </p>}
-      {scenario.isIntegralDemo && <p className="example-notice">
+      {scenario.challenge && <p className="example-notice">
         <strong>Prueba integral.</strong> Genera el plan, compara flota, tiempo y costo, y selecciona una unidad en el mapa.
-        Después retira un rabón en «Simular una baja de flota» y verifica qué cambia al restituirlo.
+        {scenario.challenge}
       </p>}
       <div className="planning-grid">
         <ScenarioForm scenario={scenario} onChange={editScenario} onPoint={editPoint} onSelect={selectPoint}

@@ -105,3 +105,11 @@ En Playwright, el ejemplo consultó el servicio vial y mostró dos recorridos en
 **Uso de IA y corrección del equipo.** El usuario mostró el escenario inicial con cero paradas. Codex cambió el inicio para cargar el ejemplo ficticio existente de 52 personas.
 
 **Verificación.** Compilación y 15 pruebas automatizadas. En el navegador móvil se cambió de operación, se regresó a personas y se generó el plan por OSRM sin cargar el ejemplo manualmente. Se observaron dos unidades, cinco paradas y seis visitas.
+
+## Escenarios integrales para presentar al jurado
+
+**Prompt real (fragmento).** «en la prueba de todas las categorias me gustaria que pusieras pruebas mas exigentes con diferentes puntos ya que en el mapa se ve un poco vacio»
+
+**Uso de IA y corrección del equipo.** El usuario señaló la falta de puntos y de una prueba exigente en cada categoría. Codex preparó tres operaciones ficticias con ocho puntos cada una, tarifas y bajas de flota. También documentó qué medir en un piloto.
+
+**Verificación.** Compilación y 15 pruebas automatizadas. Se verificó el cálculo con OSRM para los tres escenarios y la replaneación de paquetería tras retirar un camión. Durante la prueba, Codex movió el acceso ficticio de clasificación a una vía de la red de OSRM. Con las tarifas de demostración, el plan de menor costo en paquetería utilizó tres unidades por 3,000 MXN y un máximo estimado de 58 minutos. El de menos unidades utilizó dos por 3,200 MXN y un máximo estimado de 70 minutos. Las cifras corresponden al escenario ficticio.
