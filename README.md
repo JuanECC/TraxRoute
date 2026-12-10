@@ -72,3 +72,5 @@ El equipo puede aplicar las mismas reglas a distintos turnos, detectar faltantes
 Las ubicaciones y los tiempos del ejemplo son ficticios. Las líneas del mapa unen puntos en orden y son esquemáticas. El prototipo no estima tráfico ni navegación vial. Admite un destino por escenario, hasta 12 paradas y hasta 20 unidades por tipo. La comparación emplea los tiempos ingresados, cuya calidad determina el resultado.
 
 La [bitácora de IA](BITACORA-IA.md) registra los prompts, el motivo de uso y las correcciones del equipo.
+
+El [plan operativo](PLAN-OPERATIVO.md) describe cómo evolucionar la beta hacia un piloto de planeación con un plan vigente, alternativas y aprobación de versiones. La interfaz usa el verde lima y los grises de Traxión como referencia visual.

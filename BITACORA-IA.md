@@ -41,3 +41,15 @@
 **Corrección aplicada.** Se agruparon las secciones de captura y se colocaron los horarios debajo del mapa. La inspección móvil detectó que algunos horarios se partían entre líneas. Se ajustaron las columnas para conservar la lectura de la hora.
 
 **Verificación.** Se ejecutaron las pruebas del motor y la compilación. En navegador se verificaron el escenario de ejemplo, la falta de capacidad y de destino, el cambio de ubicación y el mapa sin mosaicos en 1440 y 390 píxeles.
+
+## 5. Orientar la beta a una operación real
+
+**Prompt real, fragmento**
+
+> esto no es nada funcional para traxion. [https://traxion.global/es/](https://traxion.global/es/) entra en la web y analizala. bien en base a ello. y a nuestro eje haz un plan para realizar el proyecto mas robusto vaya. ademas quisiera usar la paleta de colores que usa traxion o una similar.
+
+**Por qué se usó.** Distinguir qué resuelve la beta y qué necesita un coordinador para preparar, revisar y entregar un plan de transporte de personal.
+
+**Corrección aplicada.** La beta se centraba en generar una ruta de ejemplo. El plan operativo prioriza importar una ruta vigente y compararla con alternativas que se puedan revisar y aprobar. Se ajustó la interfaz con el verde y los grises identificados en la hoja de estilos pública de Traxión.
+
+**Verificación.** Se contrastó el alcance con las páginas públicas de Movilidad de Personas, LiPU y Traxi. El plan distingue los criterios de prueba de los resultados que aún requieren un piloto.
