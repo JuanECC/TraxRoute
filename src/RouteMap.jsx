@@ -82,7 +82,7 @@ export function RouteMap({ scenario, selecting, onSelect, onPick, plan }) {
         {locations.map((point) => {
           const isDestination = point.id === destination.id
           const units = routes.filter((route) => route.stops.some(({ id }) => id === point.id))
-          const color = isDestination ? '#163744' : units.length === 1 ? routeColor(units[0].number) : '#46645e'
+          const color = isDestination ? '#303236' : units.length === 1 ? routeColor(units[0].number) : '#53565a'
           return <CircleMarker key={point.id} center={position(point)} radius={isDestination ? 8 : 6}
             interactive={!selecting} pathOptions={{ color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }}>
             <Popup>
