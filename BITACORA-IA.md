@@ -87,3 +87,13 @@ En Playwright, el ejemplo consultó el servicio vial y mostró dos recorridos en
 **Corrección del equipo.** El equipo pidió separar la demo integral del ejemplo existente. No se registraron ajustes del equipo a las cifras de demostración.
 
 **Verificación.** Pasaron la compilación y 15 pruebas automatizadas. En el navegador con tamaño móvil se verificaron ambos casos, cierre por teclado, cálculo con OSRM, comparación por costo, filtro por unidad, baja de un rabón y restitución.
+
+## Jerarquía visual y despliegue de itinerarios
+
+**Prompt real (fragmento).** «las tarjetas se despliegan dew forma rara, no hay una jerarquia ni armonia visual.»
+
+**Uso de IA.** Codex aplicó frontend-design para reorganizar el espacio de planeación, dar ancho completo a los resultados y alinear métricas, alternativas e itinerarios.
+
+**Corrección del equipo.** El equipo señaló problemas de jerarquía y despliegue. Codex revisó las capturas y retiró del resultado el control de guardado deshabilitado cuando Firebase no está configurado.
+
+**Verificación.** Compilación y 15 pruebas automatizadas. En Playwright se comprobó la carga de la prueba integral, selección de alternativa, despliegue de itinerarios y acceso al mapa a 1440, 820, 390 y 320 píxeles sin desborde horizontal. Se revisó visualmente la captura móvil.

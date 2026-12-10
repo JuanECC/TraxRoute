@@ -206,7 +206,7 @@ export default function App() {
       <div className="workspace-heading">
         <div>
           <h1>Planeación de rutas</h1>
-          <p>Asigna la flota, compara recorridos y prueba qué cambia si una unidad sale de servicio.</p>
+
         </div>
         <div className="workspace-actions">
           <details className="example-picker" ref={examplePickerRef} onKeyDown={(event) => {
@@ -245,10 +245,14 @@ export default function App() {
       <div className="planning-grid">
         <ScenarioForm scenario={scenario} onChange={editScenario} onPoint={editPoint} onSelect={selectPoint}
           onAdd={addStop} onRemove={removeStop} matrixRef={matrixRef} />
-        <div className="map-column">
-          <div ref={mapRef} className="map-focus">
+        <section className="map-column" aria-label="Vista del recorrido">
+          <div ref={mapRef} id="route-map-view" className="map-focus">
             <RouteMap scenario={scenario} selecting={selecting} onSelect={setSelecting} onPick={pickPoint} plan={result?.plan} routingSource={result?.routing?.source} />
           </div>
+          {result?.status === 'ready' && <a className="text-button map-plan-link" href="#results-heading">Ver comparación e itinerarios ↓</a>}
+        </section>
+      </div>
+      <div className="plan-section">
           {reserve && !routing && <div className="comparison" role="status"><span>Baja simulada · {reserve.name}</span>
             <button type="button" className="button secondary" onClick={() => {
               const next = { ...scenario, fleet: { ...scenario.fleet, [reserve.id]: Number(scenario.fleet[reserve.id]) + 1 } }
@@ -257,13 +261,12 @@ export default function App() {
           <Results scenario={scenario} onAlternative={key => setResult(current => ({ ...current, selected: key,
             plan: current.alternatives[key], summary: { ...current.summary, freeSeats: current.alternatives[key].usedSeats - current.summary.assigned } }))}
             onIncident={id => { const next = { ...scenario, fleet: { ...scenario.fleet, [id]: Number(scenario.fleet[id]) - 1 } }; editScenario(next); setReserve({ id, name: result.plan.routes.find(r => r.id === id).name }); void generate(next) }}
-            result={result} resultsRef={resultsRef} actions={<>
-            <button type="button" className="button primary" onClick={persist} disabled={!cloudEnabled || saving} aria-describedby="save-status">
+            result={result} resultsRef={resultsRef} actions={cloudEnabled && <>
+            <button type="button" className="button secondary" onClick={persist} disabled={saving} aria-describedby="save-status">
               <Save size={17} />{saving ? 'Guardando…' : 'Guardar plan'}
             </button>
-            <p id="save-status" className="save-status" role="status">{cloudEnabled ? saveFeedback : 'Configura Firebase para guardar el plan.'}</p>
+            <p id="save-status" className="save-status" role="status">{saveFeedback}</p>
           </>} />
-        </div>
       </div>
     </main>
   </>

@@ -31,7 +31,7 @@ npm run preview
 
 ## Cómo usarlo
 
-En escritorio, la captura queda a la izquierda y el plan aparece debajo del mapa. En móvil, la captura, el mapa y el plan se leen en ese orden. Los recorridos conservan el mismo color de unidad en el mapa y en las tablas.
+En escritorio, la captura y el mapa comparten la parte superior y el plan ocupa todo el ancho debajo. En móvil se muestran en una sola columna. Cada unidad muestra sus horarios y capacidad. Abre **Itinerario** para ver sus paradas o selecciona **Ver en mapa** para volver al recorrido. Los recorridos conservan el mismo color de unidad en el mapa y en las tablas.
 
 1. Selecciona una operación. Cada pestaña conserva la captura durante la sesión. Abre **Cargar caso de ejemplo** y elige **Caso de ejemplo** para cargar los datos de la operación activa, o **Prueba integral** para cargar el escenario de cadena de frío con tarifas, cita de andén y límite de tránsito. También puedes capturar tu propio destino, turno, paradas y unidades. Las coordenadas se pueden ingresar directamente o seleccionar en el mapa.
 2. En **Fuente de tiempos**, selecciona **Por carretera (OSRM)** o **Matriz manual**. En modo manual, captura los minutos de cada tramo dirigido. Al mover un punto, recaptura los tiempos que lo conectan.
