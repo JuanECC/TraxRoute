@@ -1,3 +1,4 @@
+import { usesDemoRouter } from './roadRouting.js'
 import { BusFront, ChevronDown, Clock3, MapPin, Plus, Settings2, Trash2 } from 'lucide-react'
 import { hasCoordinates, isIntegerInRange, MAX_STOPS, requiredTimes, VEHICLE_TYPES } from './scenario.js'
 
@@ -119,6 +120,24 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
       </div>
     </section>
 
-    <TimeMatrix scenario={scenario} onChange={onChange} matrixRef={matrixRef} />
+    <section className="panel" aria-labelledby="routing-heading">
+      <div className="panel-heading">
+        <span className="section-icon"><Settings2 size={20} /></span>
+        <div><h2 id="routing-heading">Tiempos de traslado</h2></div>
+      </div>
+      <div className="form-body">
+        <label className="field">
+          <span>Fuente de tiempos</span>
+          <select value={scenario.routingMode ?? 'manual'} onChange={(event) => onChange({ routingMode: event.target.value })}>
+            <option value="road">Por carretera (OSRM)</option>
+            <option value="manual">Matriz manual</option>
+          </select>
+        </label>
+        {usesDemoRouter && scenario.routingMode === 'road' && <p className="routing-note mt-2">
+          Para calcular con puntos propios, configura una instancia OSRM del proyecto.
+        </p>}
+      </div>
+    </section>
+    {scenario.routingMode !== 'road' && <TimeMatrix scenario={scenario} onChange={onChange} matrixRef={matrixRef} />}
   </div>
 }

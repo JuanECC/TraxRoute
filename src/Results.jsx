@@ -23,6 +23,9 @@ function RouteCard({ route, splitStops }) {
         <div><dt>Salida de primera parada</dt><dd>{formatClock(route.departureAt)}</dd></div>
         <div><dt>Llegada</dt><dd>{formatClock(route.arrival)}</dd></div>
         <div><dt>Máximo a bordo</dt><dd>{route.maxRide} min</dd></div>
+        {route.distanceMeters != null && <div><dt>Distancia por carretera</dt>
+          <dd>{(route.distanceMeters / 1000).toLocaleString('es-MX', { maximumFractionDigits: 1 })} km</dd>
+        </div>}
       </dl>
     </div>
     <div className="table-scroll">
@@ -59,6 +62,7 @@ export function Results({ result, resultsRef, actions }) {
           {actions}
         </div>
         <div className="results-body">
+          {result.routing && <p className="routing-note">Horarios estimados con OSRM. Perfil de automóvil, sin tráfico en vivo.</p>}
           <div className="metrics">
             <Metric label="Pasajeros asignados" value={result.summary.assigned} icon={Users} />
             <Metric label="Plazas libres en el plan" value={result.summary.freeSeats} icon={BusFront} />

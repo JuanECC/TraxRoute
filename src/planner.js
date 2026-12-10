@@ -135,8 +135,8 @@ function candidateFleets(scenario, size, passengers) {
   return fleets
 }
 
-export function planScenario(scenario) {
-  const { stops, fleet, destination, shiftTime, arrivalMargin, boardingTime, maxRideTime, times } = scenario
+export function validateScenario(scenario) {
+  const { stops, fleet, destination, shiftTime, arrivalMargin, boardingTime, maxRideTime } = scenario
   const issues = []
   if (stops.length > MAX_STOPS || stops.some(({ passengers }) => !isIntegerInRange(passengers, 0, 999))) {
     issues.push('Revisa los pasajeros por parada. Ingresa enteros entre 0 y 999.')
@@ -171,9 +171,19 @@ export function planScenario(scenario) {
   if (maxRideTime !== '' && !isIntegerInRange(maxRideTime, 1, 1440)) {
     issues.push('Indica un límite a bordo entre 1 y 1440 minutos o deja el campo vacío.')
   }
-  const missingTimes = requiredTimes(scenario).filter(({ key }) => !isIntegerInRange(times[key], 1, 1440))
-  if (missingTimes.length) issues.push('Completa los ' + missingTimes.length + ' tiempos pendientes de la matriz.')
   if (issues.length) return { status: 'incomplete', issues, summary }
+  return { status: 'valid', summary, demand }
+}
+
+export function planScenario(scenario) {
+  const validation = validateScenario(scenario)
+  if (validation.status !== 'valid') return validation
+  const { summary, demand } = validation
+  const { destination, fleet, shiftTime, arrivalMargin, boardingTime, maxRideTime, times } = scenario
+  const missingTimes = requiredTimes(scenario).filter(({ key }) => !isIntegerInRange(times[key], 1, 1440))
+  if (missingTimes.length) {
+    return { status: 'incomplete', issues: ['Completa los ' + missingTimes.length + ' tiempos pendientes de la matriz.'], summary }
+  }
 
   const [hour, minute] = shiftTime.split(':').map(Number)
   const settings = {

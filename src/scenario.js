@@ -49,6 +49,7 @@ export function updatePoint(scenario, id, changes) {
 export function createScenario() {
   return {
     title: '',
+    routingMode: 'road',
     destination: { id: 'destination', name: '', lat: '', lng: '' },
     stops: [],
     shiftTime: '06:00',

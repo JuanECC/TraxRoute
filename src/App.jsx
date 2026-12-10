@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { FolderInput, Route, Save } from 'lucide-react'
 import { createExample, createScenario, updatePoint } from './scenario.js'
-import { planScenario } from './planner.js'
+import { planScenario, validateScenario } from './planner.js'
+import { attachRoadGeometry, getRoadTimes, RoutingError, usesDemoRouter } from './roadRouting.js'
 import { RouteMap } from './RouteMap.jsx'
 import { ScenarioForm } from './ScenarioForm.jsx'
 import { Results } from './Results.jsx'
@@ -12,6 +13,8 @@ export default function App() {
   const [scenario, setScenario] = useState(createScenario)
   const [result, setResult] = useState(null)
   const [selecting, setSelecting] = useState(null)
+  const [routing, setRouting] = useState(false)
+  const routingRequest = useRef(null)
   const [saving, setSaving] = useState(false)
   const [saveFeedback, setSaveFeedback] = useState('')
   const [showSaved, setShowSaved] = useState(false)
@@ -20,7 +23,14 @@ export default function App() {
   const matrixRef = useRef(null)
   const resultsRef = useRef(null)
 
+  function cancelRouting() {
+    routingRequest.current?.abort()
+    routingRequest.current = null
+    setRouting(false)
+  }
+
   function editScenario(update) {
+    cancelRouting()
     setScenario((current) => typeof update === 'function' ? update(current) : { ...current, ...update })
     setResult(null)
     setSaveFeedback('')
@@ -62,15 +72,56 @@ export default function App() {
     if (id === selecting) setSelecting(null)
   }
 
-  function generate() {
-    setSaveFeedback('')
-    const next = planScenario(scenario)
+  function showResult(next) {
     setResult(next)
-    if (next.issues?.some((issue) => issue.includes('matriz'))) matrixRef.current.open = true
+    if (next.issues?.some((issue) => issue.includes('matriz'))) matrixRef.current?.setAttribute('open', '')
     requestAnimationFrame(() => {
       resultsRef.current?.focus({ preventScroll: true })
       resultsRef.current?.scrollIntoView({ block: 'start' })
     })
+  }
+
+  async function generate() {
+    setSaveFeedback('')
+    if (scenario.routingMode !== 'road') {
+      showResult(planScenario(scenario))
+      return
+    }
+
+    const validation = validateScenario(scenario)
+    if (validation.status !== 'valid') {
+      showResult(validation)
+      return
+    }
+
+    const controller = new AbortController()
+    const { signal } = controller
+    routingRequest.current = controller
+    setResult(null)
+    setRouting(true)
+    try {
+      const times = await getRoadTimes(scenario, signal)
+      const planned = planScenario({ ...scenario, times })
+      const next = planned.status === 'ready'
+        ? {
+          ...planned,
+          plan: await attachRoadGeometry(planned.plan, scenario, signal),
+          routing: { source: usesDemoRouter ? 'OSRM / FOSSGIS' : 'OSRM', calculatedAt: new Date().toISOString(), times },
+        }
+        : planned
+      if (!signal.aborted) showResult(next)
+    } catch (error) {
+      if (!signal.aborted) {
+        const issue = error instanceof RoutingError ? error.message
+          : 'No se pudo consultar OSRM. Revisa tu conexión, vuelve a intentar o selecciona tiempos manuales.'
+        showResult({ status: 'routing-error', issues: [issue], summary: validation.summary })
+      }
+    } finally {
+      if (routingRequest.current === controller) {
+        routingRequest.current = null
+        setRouting(false)
+      }
+    }
   }
 
   async function refreshSaved() {
@@ -88,7 +139,8 @@ export default function App() {
   }
 
   function loadSaved(stored) {
-    setScenario(stored.scenario)
+    cancelRouting()
+    setScenario({ ...stored.scenario, routingMode: stored.scenario.routingMode ?? 'manual' })
     setResult(stored.result)
     setSelecting(null)
     setSaveFeedback('')
@@ -125,19 +177,20 @@ export default function App() {
         </div>
         <div className="workspace-actions">
           <button className="button secondary" type="button" onClick={loadExample}><FolderInput size={18} /> Cargar caso de ejemplo</button>
-          <button className="button primary" type="button" onClick={generate}>Generar plan</button>
+          <button className="button primary" type="button" onClick={generate} disabled={routing}>Generar plan</button>
         </div>
       </div>
       <CloudPlans onToggle={toggleSaved} open={showSaved} {...saved} onLoad={loadSaved} />
+      {routing && <p className="example-notice" role="status">Calculando tiempos y recorridos por carretera…</p>}
       {scenario.isExample && <p className="example-notice" role="status">
-        <strong>Caso ficticio.</strong> Las ubicaciones y los tiempos de traslado del ejemplo son simulados.
+        <strong>Caso ficticio.</strong> Los puntos son de demostración. Los tiempos de la matriz manual son simulados.
       </p>}
       <div className="planning-grid">
         <ScenarioForm scenario={scenario} onChange={editScenario} onPoint={editPoint} onSelect={selectPoint}
           onAdd={addStop} onRemove={removeStop} matrixRef={matrixRef} />
         <div className="map-column">
           <div ref={mapRef} className="map-focus">
-            <RouteMap scenario={scenario} selecting={selecting} onSelect={setSelecting} onPick={pickPoint} plan={result?.plan} />
+            <RouteMap scenario={scenario} selecting={selecting} onSelect={setSelecting} onPick={pickPoint} plan={result?.plan} routingSource={result?.routing?.source} />
           </div>
           <Results result={result} resultsRef={resultsRef} actions={<>
             <button type="button" className="button primary" onClick={persist} disabled={!cloudEnabled || saving} aria-describedby="save-status">
