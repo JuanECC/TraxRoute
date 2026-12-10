@@ -41,7 +41,7 @@ export default function App() {
   }
 
   function loadExample() {
-    editScenario(operationExample(scenario.mode ?? 'people'))
+    editScenario(() => operationExample(scenario.mode ?? 'people'))
     setSelecting(null)
     if (matrixRef.current) matrixRef.current.open = false
   }
@@ -208,7 +208,7 @@ export default function App() {
       </div>
       <nav className="mode-bar" aria-label="Casos de operación">{Object.entries(modes).map(([id, mode]) =>
         <button key={id} type="button" aria-pressed={(scenario.mode ?? 'people') === id}
-          onClick={() => { if ((scenario.mode ?? 'people') !== id) { drafts.current[scenario.mode ?? 'people'] = scenario; editScenario(drafts.current[id] ?? operationExample(id)); setSelecting(null) } }}>{mode.name}</button>)}</nav>
+          onClick={() => { if ((scenario.mode ?? 'people') !== id) { drafts.current[scenario.mode ?? 'people'] = scenario; editScenario(() => drafts.current[id] ?? operationExample(id)); setSelecting(null) } }}>{mode.name}</button>)}</nav>
       <CloudPlans onToggle={toggleSaved} open={showSaved} {...saved} onLoad={loadSaved} />
       {routing && <p className="example-notice" role="status">Calculando tiempos y recorridos por carretera…</p>}
       {scenario.isExample && <p className="example-notice" role="status">
