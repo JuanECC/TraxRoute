@@ -13,6 +13,8 @@ import { cloudEnabled, listPlans, savePlan } from './storage.js'
 export default function App() {
   const [scenario, setScenario] = useState(() => operationExample('people'))
   const [result, setResult] = useState(null)
+  const [view, setView] = useState('configure')
+  const [routeFocus, setRouteFocus] = useState(0)
   const [selecting, setSelecting] = useState(null)
   const [routing, setRouting] = useState(false)
   const routingRequest = useRef(null)
@@ -25,6 +27,7 @@ export default function App() {
   const mapRef = useRef(null)
   const examplePickerRef = useRef(null)
   const matrixRef = useRef(null)
+  const sidebarRef = useRef(null)
   const resultsRef = useRef(null)
 
   function cancelRouting() {
@@ -38,6 +41,8 @@ export default function App() {
     setReserve(null)
     setScenario((current) => typeof update === 'function' ? update(current) : { ...current, ...update })
     setResult(null)
+    setRouteFocus(0)
+    setView('configure')
     setSaveFeedback('')
   }
 
@@ -83,10 +88,15 @@ export default function App() {
 
   function showResult(next) {
     setResult(next)
+    setRouteFocus(0)
+    setView('compare')
     if (next.issues?.some((issue) => issue.includes('matriz'))) matrixRef.current?.setAttribute('open', '')
     requestAnimationFrame(() => {
       resultsRef.current?.focus({ preventScroll: true })
-      resultsRef.current?.scrollIntoView({ block: 'start' })
+      sidebarRef.current?.scrollTo({ top: 0 })
+      if (!window.matchMedia('(min-width: 1024px)').matches) {
+        resultsRef.current?.scrollIntoView({ block: 'start' })
+      }
     })
   }
 
@@ -94,6 +104,8 @@ export default function App() {
     const scenario = input
     cancelRouting()
     setSaveFeedback('')
+    setSelecting(null)
+    setView('compare')
     if (scenario.routingMode !== 'road') {
       showResult(planScenario(scenario))
       return
@@ -173,6 +185,8 @@ export default function App() {
     setReserve(null)
     setScenario({ ...stored.scenario, routingMode: stored.scenario.routingMode ?? 'manual' })
     setResult(stored.result)
+    setRouteFocus(0)
+    setView('compare')
     setSelecting(null)
     setSaveFeedback('')
     setShowSaved(false)
@@ -204,7 +218,7 @@ export default function App() {
       <div className="workspace-heading">
         <div>
           <h1>Planeación de rutas</h1>
-
+          <p>{scenario.title || scenario.destination.name || 'Nuevo escenario'}</p>
         </div>
         <div className="workspace-actions">
           <details className="example-picker" ref={examplePickerRef} onKeyDown={(event) => {
@@ -225,46 +239,67 @@ export default function App() {
               </button>
             </div>
           </details>
-          <button className="button primary" type="button" onClick={() => generate()} disabled={routing}>Generar plan</button>
+          <button className="button primary" type="button" onClick={() => generate()} disabled={routing}>{routing ? 'Calculando…' : 'Generar plan'}</button>
         </div>
       </div>
       <nav className="mode-bar" aria-label="Casos de operación">{Object.entries(modes).map(([id, mode]) =>
         <button key={id} type="button" aria-pressed={(scenario.mode ?? 'people') === id}
           onClick={() => { if ((scenario.mode ?? 'people') !== id) { drafts.current[scenario.mode ?? 'people'] = scenario; editScenario(() => drafts.current[id] ?? operationExample(id)); setSelecting(null) } }}>{mode.name}</button>)}</nav>
       <CloudPlans onToggle={toggleSaved} open={showSaved} {...saved} onLoad={loadSaved} />
-      {routing && <p className="example-notice" role="status">Calculando tiempos y recorridos por carretera…</p>}
-      {scenario.isExample && <p className="example-notice" role="status">
-        <strong>Caso ficticio.</strong> Los puntos son de demostración. Los tiempos de la matriz manual son simulados.
-      </p>}
-      {scenario.challenge && <p className="example-notice">
-        <strong>Prueba integral.</strong> Genera el plan, compara flota, tiempo y costo, y selecciona una unidad en el mapa.
-        {scenario.challenge}
-      </p>}
-      <div className="planning-grid">
-        <ScenarioForm scenario={scenario} onChange={editScenario} onPoint={editPoint} onSelect={selectPoint}
-          onAdd={addStop} onRemove={removeStop} matrixRef={matrixRef} />
-        <section className="map-column" aria-label="Vista del recorrido">
-          <div ref={mapRef} id="route-map-view" className="map-focus">
-            <RouteMap scenario={scenario} selecting={selecting} onSelect={setSelecting} onPick={pickPoint} plan={result?.plan} routingSource={result?.routing?.source} />
+      {scenario.isExample && <div className="scenario-banner">
+        <strong>{scenario.challenge ? 'Prueba integral ficticia' : 'Caso ficticio'}</strong>
+        <span>{scenario.challenge || 'Los puntos son de demostración y los tiempos manuales son simulados.'}</span>
+      </div>}
+      <div className="planning-grid desktop-workspace">
+        <section className="panel workspace-sidebar" aria-label="Configuración y comparación">
+          <div className="workspace-views" role="group" aria-label="Vista de planeación">
+            <button type="button" aria-pressed={view === 'configure'} onClick={() => {
+              setView('configure')
+              sidebarRef.current?.scrollTo({ top: 0 })
+            }}>Configurar</button>
+            <button type="button" aria-pressed={view === 'compare'} onClick={() => {
+              setView('compare')
+              setSelecting(null)
+              sidebarRef.current?.scrollTo({ top: 0 })
+            }}>Comparar</button>
           </div>
-          {result?.status === 'ready' && <a className="text-button map-plan-link" href="#results-heading">Ver comparación e itinerarios ↓</a>}
+          <div ref={sidebarRef} className="workspace-sidebar-content">
+            <div hidden={view !== 'configure'}>
+              <ScenarioForm scenario={scenario} onChange={editScenario} onPoint={editPoint} onSelect={selectPoint}
+                onAdd={addStop} onRemove={removeStop} matrixRef={matrixRef} />
+            </div>
+            <div hidden={view !== 'compare'}>
+              {routing && <p className="workspace-message" role="status">Calculando alternativas por carretera…</p>}
+              {!routing && !result && <p className="workspace-message">Genera un plan para comparar unidades, tiempos y costos.</p>}
+              {reserve && !routing && <div className="comparison incident-feedback" role="status"><span>Baja simulada · {reserve.name}</span>
+                <button type="button" className="button secondary" onClick={() => {
+                  const next = { ...scenario, fleet: { ...scenario.fleet, [reserve.id]: Number(scenario.fleet[reserve.id]) + 1 } }
+                  editScenario(next); void generate(next)
+                }}>Restituir unidad y verificar plan</button></div>}
+              <Results scenario={scenario} onAlternative={key => {
+                  setRouteFocus(0)
+                  setResult(current => ({ ...current, selected: key,
+                    plan: current.alternatives[key], summary: { ...current.summary, freeSeats: current.alternatives[key].usedSeats - current.summary.assigned } }))
+                }} routeFocus={routeFocus} onRouteFocus={setRouteFocus} canSimulate={!reserve}
+                onIncident={id => { const next = { ...scenario, fleet: { ...scenario.fleet, [id]: Number(scenario.fleet[id]) - 1 } }; editScenario(next); setReserve({ id, name: result.plan.routes.find(r => r.id === id).name }); void generate(next) }}
+                result={result} resultsRef={resultsRef} actions={cloudEnabled && <>
+                <button type="button" className="button secondary" onClick={persist} disabled={saving} aria-describedby="save-status">
+                  <Save size={17} />{saving ? 'Guardando…' : 'Guardar plan'}
+                </button>
+                <p id="save-status" className="save-status" role="status">{saveFeedback}</p>
+              </>} />
+            </div>
+          </div>
         </section>
-      </div>
-      <div className="plan-section">
-          {reserve && !routing && <div className="comparison" role="status"><span>Baja simulada · {reserve.name}</span>
-            <button type="button" className="button secondary" onClick={() => {
-              const next = { ...scenario, fleet: { ...scenario.fleet, [reserve.id]: Number(scenario.fleet[reserve.id]) + 1 } }
-              editScenario(next); void generate(next)
-            }}>Restituir unidad y verificar plan</button></div>}
-          <Results scenario={scenario} onAlternative={key => setResult(current => ({ ...current, selected: key,
-            plan: current.alternatives[key], summary: { ...current.summary, freeSeats: current.alternatives[key].usedSeats - current.summary.assigned } }))}
-            onIncident={id => { const next = { ...scenario, fleet: { ...scenario.fleet, [id]: Number(scenario.fleet[id]) - 1 } }; editScenario(next); setReserve({ id, name: result.plan.routes.find(r => r.id === id).name }); void generate(next) }}
-            result={result} resultsRef={resultsRef} actions={cloudEnabled && <>
-            <button type="button" className="button secondary" onClick={persist} disabled={saving} aria-describedby="save-status">
-              <Save size={17} />{saving ? 'Guardando…' : 'Guardar plan'}
-            </button>
-            <p id="save-status" className="save-status" role="status">{saveFeedback}</p>
-          </>} />
+        <section className="map-column" aria-label="Vista del recorrido">
+          <div ref={mapRef} id="route-map-view" className="map-focus" tabIndex={-1}>
+            <RouteMap scenario={scenario} selecting={selecting} onSelect={id => {
+              if (id) setView('configure')
+              setSelecting(id)
+            }} onPick={pickPoint} plan={result?.plan} routingSource={result?.routing?.source}
+              focus={routeFocus} onFocus={setRouteFocus} editable={view === 'configure'} />
+          </div>
+        </section>
       </div>
     </main>
   </>

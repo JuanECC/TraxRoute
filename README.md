@@ -31,7 +31,7 @@ npm run preview
 
 ## Cómo usarlo
 
-En escritorio, la captura y el mapa comparten la parte superior y el plan ocupa todo el ancho debajo. En móvil se muestran en una sola columna. Cada unidad muestra sus horarios y capacidad. Abre **Itinerario** para ver sus paradas o selecciona **Ver en mapa** para volver al recorrido. Los recorridos conservan el mismo color de unidad en el mapa y en las tablas.
+En escritorio, **Configurar** y **Comparar** comparten el panel izquierdo, junto al mapa. **Generar plan** abre la comparación. Usa sus filas para cambiar de alternativa y ver el recorrido correspondiente sin salir del panel. En pantallas estrechas, el panel y el mapa aparecen en una sola columna. **Ver en mapa** lleva al recorrido desde el resultado. El filtro de unidades del mapa está sincronizado con el itinerario mostrado. Los recorridos conservan el mismo color en ambos lugares.
 
 1. Al abrir TraxRoute, Movilidad de personas carga el ejemplo ficticio de 52 pasajeros. Puedes generar el plan de inmediato o editar los datos. Selecciona otra operación para probar su ejemplo. Cada pestaña conserva la captura durante la sesión. Abre **Cargar caso de ejemplo** y elige **Caso de ejemplo** para cargar los datos de la operación activa, o **Prueba integral** para cargar ocho puntos de la operación activa, con tarifas ficticias, un límite de tránsito y un reto de disponibilidad. También puedes capturar tu propio destino, turno, paradas y unidades. Las coordenadas se pueden ingresar directamente o seleccionar en el mapa.
 2. En **Fuente de tiempos**, selecciona **Por carretera (OSRM)** o **Matriz manual**. En modo manual, captura los minutos de cada tramo dirigido. Al mover un punto, recaptura los tiempos que lo conectan.

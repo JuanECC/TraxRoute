@@ -113,3 +113,11 @@ En Playwright, el ejemplo consultó el servicio vial y mostró dos recorridos en
 **Uso de IA y corrección del equipo.** El usuario señaló la falta de puntos y de una prueba exigente en cada categoría. Codex preparó tres operaciones ficticias con ocho puntos cada una, tarifas y bajas de flota. También documentó qué medir en un piloto.
 
 **Verificación.** Compilación y 15 pruebas automatizadas. Se verificó el cálculo con OSRM para los tres escenarios y la replaneación de paquetería tras retirar un camión. Durante la prueba, Codex movió el acceso ficticio de clasificación a una vía de la red de OSRM. Con las tarifas de demostración, el plan de menor costo en paquetería utilizó tres unidades por 3,000 MXN y un máximo estimado de 58 minutos. El de menos unidades utilizó dos por 3,200 MXN y un máximo estimado de 70 minutos. Las cifras corresponden al escenario ficticio.
+
+## Comparación de planes junto al mapa
+
+**Prompt real.** «haz todo lo necesario», en respuesta al análisis de la visualización de escritorio.
+
+**Uso de IA y corrección del equipo.** El usuario pidió mejorar la vista de escritorio. Codex incorporó las vistas de configuración y comparación, una tabla de alternativas y filtros sincronizados. Tras revisar una captura, redujo el espacio de cabecera, movió la comparación y la baja por encima de las métricas y dejó el control de ubicación en el modo de edición.
+
+**Verificación.** Pasaron la compilación y las 15 pruebas automatizadas. Con Playwright se cargó el caso de paquetería a 1366 × 768 con OSRM y a 390 × 768 con la matriz manual. Se comprobó el cambio de trazado por alternativa, el filtro de itinerario, la baja de un camión, su restitución y la ausencia de desborde horizontal. Se revisó la captura de escritorio.

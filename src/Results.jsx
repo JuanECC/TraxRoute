@@ -11,9 +11,9 @@ function Metric({ label, value, icon: Icon }) {
   </div>
 }
 
-function RouteCard({ route, splitStops, words }) {
+function RouteCard({ route, splitStops, words, expanded }) {
   return <article className="route-card" style={{ '--route-color': routeColor(route.number) }}>
-    <details open={route.number === 1}>
+    <details open={expanded}>
       <summary className="route-heading">
         <div className="flex items-center gap-3">
           <span className="unit-icon"><BusFront size={19} /></span>
@@ -51,7 +51,7 @@ function RouteCard({ route, splitStops, words }) {
   </article>
 }
 
-export function Results({ scenario, result, resultsRef, actions, onAlternative, onIncident }) {
+export function Results({ scenario, result, resultsRef, actions, onAlternative, onIncident, routeFocus, onRouteFocus, canSimulate }) {
   const words = labels(scenario)
   return <div ref={resultsRef} className="results-anchor" tabIndex={-1}>
     {!result ? null : result.status !== 'ready'
@@ -67,29 +67,41 @@ export function Results({ scenario, result, resultsRef, actions, onAlternative, 
       : <section className="panel results-panel" aria-labelledby="results-heading">
         <div className="panel-heading results-heading">
           <span className="section-icon result-icon"><CheckCircle2 size={20} /></span>
-          <div className="grow"><h2 id="results-heading">Plan propuesto</h2><p>{scenario.title.trim() || scenario.destination.name}</p></div>
+          <div className="grow"><h2 id="results-heading">Plan propuesto</h2></div>
           <a href="#route-map-view" className="button secondary"><MapPin size={16} /> Ver en mapa</a>
           {actions}
         </div>
         <div className="results-body">
+          {result.alternatives && <div className="plan-comparison">
+            <h3>Alternativas evaluadas</h3>
+            <div className="table-scroll">
+              <table>
+                <thead><tr><th scope="col">Criterio</th><th scope="col">Unid.</th><th scope="col">Máx.</th><th scope="col">Costo</th><th scope="col">Visitas</th></tr></thead>
+                <tbody>{[['fleet', 'Menos unidades'], ['time', 'Menor tiempo máximo'], ['cost', 'Menor costo por salida']].filter(([id]) => result.alternatives[id]).map(([id, title]) => {
+                  const plan = result.alternatives[id]
+                  const visits = plan.routes.flatMap(route => route.stops)
+                  const selected = (result.selected ?? 'fleet') === id
+                  return <tr key={id} className={selected ? 'selected-plan' : undefined}>
+                    <th scope="row"><button type="button" aria-pressed={selected} onClick={() => onAlternative(id)}>{title}</button></th>
+                    <td>{plan.routes.length}</td><td>{plan.maxRide} min</td>
+                    <td>{plan.cost == null ? '—' : plan.cost.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 2, minimumFractionDigits: 0 })}</td>
+                    <td>{visits.length}</td>
+                  </tr>
+                })}</tbody>
+              </table>
+            </div>
+            <p className="routing-note">{new Set(result.plan.routes.flatMap(route => route.stops.map(stop => stop.id))).size} paradas distintas en el plan activo. Costos en MXN.</p>
+          </div>}
+          {canSimulate && <details className="incident-panel"><summary>Simular una baja de flota <ChevronDown size={16} /></summary>
+            <p>Retira una unidad y recalcula. Puedes restituirla en el resultado de la simulación.</p>
+            {Array.from(new Map(result.plan.routes.map(r => [r.id, r])).values(), route =>
+              <button key={route.id} type="button" className="button secondary" onClick={() => onIncident(route.id)}>Retirar un {route.name}</button>)}
+          </details>}
           <div className="metrics">
             <Metric label={'Total de ' + words.unit} value={result.summary.assigned} icon={Users} />
             <Metric label={words.space + " libres"} value={result.summary.freeSeats} icon={BusFront} />
             <Metric label="Llegada objetivo" value={formatClock(result.arrival)} icon={Clock3} />
           </div>
-          {result.alternatives && <div>
-            <h3>Alternativas evaluadas</h3>
-            <div className="option-grid">{[['fleet','Menos unidades'], ['time','Menor tiempo máximo'], ['cost','Menor costo por salida']].filter(([id]) => result.alternatives[id]).map(([id,title]) => {
-              const plan = result.alternatives[id]
-              const visits = plan.routes.flatMap(r => r.stops)
-              return <button type="button" key={id} aria-pressed={(result.selected ?? 'fleet') === id} onClick={() => onAlternative(id)}>
-                <strong>{title}</strong><span>{plan.routes.length} unidades · {plan.maxRide} min máx.</span>
-                {plan.cost != null && <span>{plan.cost.toLocaleString('es-MX', { style:'currency', currency:'MXN' })} MXN</span>}
-                <small>{new Set(visits.map(s => s.id)).size} paradas de recogida · {visits.length} visitas</small>
-              </button>
-            })}</div>
-            {result.alternatives.fleet.maxRide === result.alternatives.time.maxRide && <p>Las opciones de flota y tiempo alcanzan el mismo máximo.</p>}
-          </div>}
           {result.baseline && (result.selected ?? 'fleet') === 'fleet' && <div className="comparison">
             <div className="grow"><strong>{words.time} máximo</strong>
               <p>Orden de captura frente al plan propuesto, con la misma flota.</p>
@@ -97,13 +109,19 @@ export function Results({ scenario, result, resultsRef, actions, onAlternative, 
             </div>
             <span>{result.baseline.maxRide} min</span><ArrowRight size={16} /><strong>{result.plan.maxRide} min</strong>
           </div>}
-          <h3 className="results-subheading">Itinerarios por unidad</h3>
-          {result.plan.routes.map((route) => <RouteCard key={route.number} route={route} splitStops={result.plan.splitStops} words={words} />)}
-          <details className="incident-panel"><summary>Simular una baja de flota <ChevronDown size={16} /></summary>
-            <p>Retira una unidad del escenario y vuelve a calcular. Puedes restituirla en Flota disponible.</p>
-            {Array.from(new Map(result.plan.routes.map(r => [r.id,r])).values(), r =>
-              <button key={r.id} type="button" className="button secondary" onClick={() => onIncident(r.id)}>Retirar un {r.name}</button>)}
-          </details>
+          <div className="itinerary-review">
+            <h3>Itinerarios por unidad</h3>
+            <label className="field">
+              <span>Unidad en el mapa</span>
+              <select value={routeFocus} onChange={event => onRouteFocus(Number(event.target.value))}>
+                <option value={0}>Todas las unidades</option>
+                {result.plan.routes.map(route => <option key={route.number} value={route.number}>U{route.number} · {route.name}</option>)}
+              </select>
+            </label>
+            {result.plan.routes.filter(route => !routeFocus || route.number === routeFocus).map(route =>
+              <RouteCard key={routeFocus ? "focus-" + route.number : route.number} route={route}
+                splitStops={result.plan.splitStops} words={words} expanded={Boolean(routeFocus) || route.number === 1} />)}
+          </div>
           {result.routing && <p className="routing-note">Horarios estimados con OSRM. Perfil de automóvil, sin tráfico en vivo. En carga, confirma gálibos, pesos y accesos antes de despachar.</p>}
         </div>
       </section>}

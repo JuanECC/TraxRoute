@@ -64,14 +64,16 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
     onChange({ catalog: catalog(scenario).map(v => v.id === id ? { ...v, ...changes } : v) })
   }
   const edit = (key) => (event) => onChange({ [key]: event.target.value })
+  const availableUnits = catalog(scenario).reduce((total, vehicle) => total + (Number(fleet[vehicle.id]) || 0), 0)
   const passengers = stops.reduce((total, stop) => total + (Number(stop.passengers) || 0), 0)
 
   return <div className="scenario-form">
-    <section className="panel" aria-labelledby="scenario-heading">
-      <div className="panel-heading">
+    <details className="panel config-group" open>
+      <summary className="panel-heading">
         <span className="section-icon"><Clock3 size={20} /></span>
-        <div><h2 id="scenario-heading">Destino y horario</h2><p>Define el acceso exacto y la hora de llegada.</p></div>
-      </div>
+        <div><h2 id="scenario-heading">Destino y horario</h2><p>{destination.name || "Destino pendiente"} · {scenario.shiftTime || "Hora pendiente"}</p></div>
+        <ChevronDown className="config-chevron" size={18} />
+      </summary>
       <div className="form-body stacked">
         <Field label="Nombre del plan" value={scenario.title} onChange={edit('title')}
           maxLength={120} placeholder="Ej. Turno matutino · Planta Norte" />
@@ -89,18 +91,19 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
             value={scenario.maxRideTime} onChange={edit('maxRideTime')} placeholder="Opcional" />
         </div>
       </div>
-    </section>
+    </details>
 
-    <section className="panel" aria-labelledby="stops-heading">
-      <div className="panel-heading">
+    <details className="panel config-group">
+      <summary className="panel-heading">
         <span className="section-icon"><MapPin size={20} /></span>
         <div className="grow"><h2 id="stops-heading">{words.stop}</h2>
           <p>{stops.length} {stops.length === 1 ? 'parada' : 'paradas'} · {passengers} {words.unit}</p></div>
+        <ChevronDown className="config-chevron" size={18} />
+      </summary>
+      <div className="form-body stops">
         <button type="button" className="button secondary compact" onClick={onAdd} disabled={stops.length >= MAX_STOPS}>
           <Plus size={16} /> Agregar
         </button>
-      </div>
-      <div className="form-body stops">
         {!stops.length && <p className="empty-text">Agrega las paradas y la cantidad que se recoge en cada una.</p>}
         {stops.map((stop, i) => <div className="stop" key={stop.id}>
           <div className="stop-fields">
@@ -114,13 +117,14 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
           <PointFields point={stop} label={'parada ' + (i + 1)} onPoint={onPoint} onSelect={onSelect} />
         </div>)}
       </div>
-    </section>
+    </details>
 
-    <section className="panel" aria-labelledby="fleet-heading">
-      <div className="panel-heading">
+    <details className="panel config-group">
+      <summary className="panel-heading">
         <span className="section-icon"><BusFront size={20} /></span>
-        <div><h2 id="fleet-heading">Flota disponible</h2><p>Indica cuántas unidades puedes asignar a este turno.</p></div>
-      </div>
+        <div><h2 id="fleet-heading">Flota disponible</h2><p>{availableUnits} unidades capturadas</p></div>
+        <ChevronDown className="config-chevron" size={18} />
+      </summary>
       <div className="form-body stacked">
         {cold && <div className="field-grid">
           <Field label="Peso uniforme por tarima (kg)" type="number" value={scenario.palletKg} onChange={edit('palletKg')} />
@@ -146,13 +150,14 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
           </>}
         </fieldset>)}
       </div>
-    </section>
+    </details>
 
-    <section className="panel" aria-labelledby="routing-heading">
-      <div className="panel-heading">
+    <details className="panel config-group">
+      <summary className="panel-heading">
         <span className="section-icon"><Settings2 size={20} /></span>
-        <div><h2 id="routing-heading">Tiempos de traslado</h2></div>
-      </div>
+        <div><h2 id="routing-heading">Tiempos de traslado</h2><p>{scenario.routingMode === "road" ? "Por carretera (OSRM)" : "Matriz manual"}</p></div>
+        <ChevronDown className="config-chevron" size={18} />
+      </summary>
       <div className="form-body">
         <label className="field">
           <span>Fuente de tiempos</span>
@@ -165,7 +170,7 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
           Para calcular con puntos propios, configura una instancia OSRM del proyecto.
         </p>}
       </div>
-    </section>
+    </details>
     {scenario.routingMode !== 'road' && <TimeMatrix scenario={scenario} onChange={onChange} matrixRef={matrixRef} />}
   </div>
 }

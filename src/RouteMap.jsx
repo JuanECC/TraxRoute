@@ -42,9 +42,8 @@ function CapturePoint({ selecting, onPick }) {
   return null
 }
 
-export function RouteMap({ scenario, selecting, onSelect, onPick, plan, routingSource }) {
+export function RouteMap({ scenario, selecting, onSelect, onPick, plan, routingSource, focus, onFocus, editable }) {
   const [tileUnavailable, setTileUnavailable] = useState(false)
-  const [focus, setFocus] = useState(0)
   const words = labels(scenario)
   const { stops, destination } = scenario
   const points = [...stops, destination]
@@ -70,21 +69,21 @@ export function RouteMap({ scenario, selecting, onSelect, onPick, plan, routingS
           <p>{routingSource ? 'Recorridos por carretera' : plan ? 'Recorridos esquemáticos' : 'Paradas y destino'}</p>
         </div>
       </div>
-      <div className="map-control">
+      {editable && <div className="map-control">
         <label htmlFor="map-target"><Crosshair size={16} /> Ubicar en el mapa</label>
         <select id="map-target" value={selecting ?? ''} onChange={(event) => onSelect(event.target.value || null)}>
           <option value="">Selecciona un punto</option>
           <option value={destination.id}>Destino</option>
           {stops.map((stop, i) => <option key={stop.id} value={stop.id}>{stop.name || 'Parada ' + (i + 1)}</option>)}
         </select>
-      </div>
+      </div>}
       {target && <div className="map-message" role="status">
         <span>Selecciona en el mapa la ubicación de {target.id === destination.id ? 'destino' : (target.name || 'la parada')}.</span>
         <button type="button" className="icon-button" onClick={() => onSelect(null)} aria-label="Cancelar selección"><X size={17} /></button>
       </div>}
       {routes.length > 0 && <div className="map-filters" aria-label="Recorrido visible">
-        <button aria-pressed={!chosen} onClick={() => setFocus(0)}>Todas las unidades</button>
-        {routes.map(r => <button key={r.number} aria-pressed={chosen?.number === r.number} onClick={() => setFocus(r.number)}>U{r.number} · {r.name}</button>)}
+        <button aria-pressed={!chosen} onClick={() => onFocus(0)}>Todas las unidades</button>
+        {routes.map(r => <button key={r.number} aria-pressed={chosen?.number === r.number} onClick={() => onFocus(r.number)}><i aria-hidden="true" style={{ background: routeColor(r.number) }} />U{r.number} · {r.name}</button>)}
       </div>}
       <MapContainer center={mapCenter} zoom={10} className={selecting ? 'route-map selecting' : 'route-map'} scrollWheelZoom={false}>
         <TileLayer
@@ -107,7 +106,7 @@ export function RouteMap({ scenario, selecting, onSelect, onPick, plan, routingS
           const color = isDestination ? '#303236' : units.length === 1 ? routeColor(units[0].number) : '#53565a'
           const sequence = chosen?.stops.findIndex(s => s.id === point.id)
           const shared = units.length > 1
-          const symbol = isDestination ? '⚑' : chosen ? sequence + 1 : shared ? '⇄' : stops.indexOf(point) + 1
+          const symbol = isDestination ? '⚑' : sequence >= 0 ? sequence + 1 : shared ? '⇄' : stops.indexOf(point) + 1
           const icon = divIcon({ className: 'route-pin', iconSize: [26,26], iconAnchor:[13,13],
             html: '<span style="background:' + color + '" class="' + (isDestination ? 'destination' : '') + '">' + symbol + '</span>' })
           return <Marker key={point.id} position={position(point)} icon={icon} interactive={!selecting}
@@ -129,9 +128,7 @@ export function RouteMap({ scenario, selecting, onSelect, onPick, plan, routingS
           {' · '}<a href="https://www.openstreetmap.org/fixthemap">Reportar un error del mapa</a>
         </p>}
         {tileUnavailable && <p role="status">Parte del mapa base no está disponible. Los recorridos calculados siguen visibles.</p>}
-        {routes.length ? <div className="route-key">{visibleRoutes.map((route) => <span key={route.number}>
-          <i style={{ background: routeColor(route.number) }} />Unidad {route.number} · {route.name}
-        </span>)}</div> : <span>{locations.length ? locations.length + ' puntos ubicados' : 'Ubica el destino y las paradas para verlos aquí.'}</span>}
+        {!routes.length && <span>{locations.length ? locations.length + ' puntos ubicados' : 'Ubica el destino y las paradas para verlos aquí.'}</span>}
       </div>
     </section>
   )
