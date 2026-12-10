@@ -33,7 +33,7 @@ npm run preview
 
 En escritorio, la captura queda a la izquierda y el plan aparece debajo del mapa. En móvil, la captura, el mapa y el plan se leen en ese orden. Los recorridos conservan el mismo color de unidad en el mapa y en las tablas.
 
-1. Selecciona una operación. Cada pestaña conserva la captura durante la sesión. Elige **Cargar caso de ejemplo** o captura tu propio destino, turno, paradas y unidades. Las coordenadas se pueden ingresar directamente o seleccionar en el mapa.
+1. Selecciona una operación. Cada pestaña conserva la captura durante la sesión. Abre **Cargar caso de ejemplo** y elige **Caso de ejemplo** para cargar los datos de la operación activa, o **Prueba integral** para cargar el escenario de cadena de frío con tarifas, cita de andén y límite de tránsito. También puedes capturar tu propio destino, turno, paradas y unidades. Las coordenadas se pueden ingresar directamente o seleccionar en el mapa.
 2. En **Fuente de tiempos**, selecciona **Por carretera (OSRM)** o **Matriz manual**. En modo manual, captura los minutos de cada tramo dirigido. Al mover un punto, recaptura los tiempos que lo conectan.
 3. Elige **Generar plan**. Revisa el mapa, la comparación con el orden de captura y las tablas por unidad. El modo vial muestra la distancia de cada unidad y dibuja el recorrido por carretera. Los horarios usan formato de 24 horas.
 4. Selecciona **Menos unidades** o **Menor tiempo máximo**. Si indicas tarifas fijas por salida para los tipos disponibles compatibles, se habilita **Menor costo por salida**. Las alternativas pueden coincidir. El mapa y las tablas siguen la selección.
@@ -46,6 +46,7 @@ En escritorio, la captura queda a la izquierda y el plan aparece debajo del mapa
 | Cambio | Resultado esperado |
 |---|---|
 | Cargar el ejemplo y generar | 52 pasajeros, dos unidades, tres plazas libres y llegada objetivo a las 05:50. |
+| Cargar la prueba integral y generar | 9 tarimas, 2 rabones, llegada objetivo a las 08:20 y costo fijo de 4,800 MXN. Retirar un rabón deja una tarima sin capacidad. Restituirlo permite volver a generar. |
 | Cambiar la disponibilidad de vans a cero | La flota es insuficiente por 12 plazas. |
 | Borrar una coordenada de destino | Se solicita el punto exacto. Se conserva el diagnóstico de capacidad y quedan pendientes los recorridos y horarios. |
 | Mover una parada en modo manual y generar | Aparece la matriz con los tiempos que se deben recapturar. |

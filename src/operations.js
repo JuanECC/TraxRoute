@@ -36,3 +36,18 @@ export function operationExample(mode) {
     ] : [{ id: 'bus', name: 'Camión de reparto', capacity: 65 }, { id: 'van', name: 'Furgón', capacity: 35 }],
   }
 }
+
+export function createIntegralDemo() {
+  const scenario = operationExample('cold')
+  return {
+    ...scenario,
+    title: 'Prueba integral · cadena de frío',
+    isIntegralDemo: true,
+    dockOpen: '08:00',
+    maxRideTime: 120,
+    catalog: scenario.catalog.map((vehicle) => ({
+      ...vehicle,
+      tariff: vehicle.refrigerated ? 2400 : 1500,
+    })),
+  }
+}

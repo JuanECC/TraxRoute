@@ -77,3 +77,13 @@ En Playwright, el ejemplo consultó el servicio vial y mostró dos recorridos en
 **Correcciones.** El equipo señaló la poca legibilidad del recorrido y pidió cubrir actividades adicionales de Traxión. Durante la verificación, Codex corrigió el encuadre al redimensionar el mapa y la restauración completa de escenarios entre pestañas. No se registró validación operativa de Traxión.
 
 **Verificación.** Compilación con Vite y 14 pruebas del motor y del adaptador vial. Con Playwright se generó el ejemplo refrigerado con OSRM y se comprobó el diagnóstico de baja y restitución en modo manual. Se seleccionó una alternativa de paquetería y se comprobó el mapa por unidad en escritorio y móvil. En la consulta vial ficticia se observaron 9 tarimas, 2 unidades, 3 visitas y un máximo estimado de 95 minutos frente a 112 del orden de captura. Son estimaciones del ejemplo.
+
+## Selector de casos precargados
+
+**Prompt real (fragmento).** «que me deje elegir entre caso de ejemplo y el caso para probar todo lo que se implemento»
+
+**Uso de IA.** Codex incorporó el selector y preparó datos ficticios de cadena de frío con cita, límite de tránsito y tarifas para probar el flujo de planeación.
+
+**Corrección del equipo.** El equipo pidió separar la demo integral del ejemplo existente. No se registraron ajustes del equipo a las cifras de demostración.
+
+**Verificación.** Pasaron la compilación y 15 pruebas automatizadas. En el navegador con tamaño móvil se verificaron ambos casos, cierre por teclado, cálculo con OSRM, comparación por costo, filtro por unidad, baja de un rabón y restitución.

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { FolderInput, Route, Save } from 'lucide-react'
 import { createScenario, updatePoint } from './scenario.js'
-import { modes, operationExample } from './operations.js'
+import { createIntegralDemo, modes, operationExample } from './operations.js'
 import { planScenario, validateScenario } from './planner.js'
 import { attachRoadGeometry, getRoadTimes, RoutingError, usesDemoRouter } from './roadRouting.js'
 import { RouteMap } from './RouteMap.jsx'
@@ -23,6 +23,7 @@ export default function App() {
   const [saved, setSaved] = useState({ plans: [], loading: false, failure: false })
   const drafts = useRef({})
   const mapRef = useRef(null)
+  const examplePickerRef = useRef(null)
   const matrixRef = useRef(null)
   const resultsRef = useRef(null)
 
@@ -40,8 +41,14 @@ export default function App() {
     setSaveFeedback('')
   }
 
-  function loadExample() {
-    editScenario(() => operationExample(scenario.mode ?? 'people'))
+  function loadExample(integral = false) {
+    const next = integral ? createIntegralDemo() : operationExample(scenario.mode ?? 'people')
+    if ((next.mode ?? 'people') !== (scenario.mode ?? 'people')) {
+      drafts.current[scenario.mode ?? 'people'] = scenario
+    }
+    editScenario(() => next)
+    examplePickerRef.current.open = false
+    examplePickerRef.current.querySelector('summary').focus()
     setSelecting(null)
     if (matrixRef.current) matrixRef.current.open = false
   }
@@ -202,7 +209,24 @@ export default function App() {
           <p>Asigna la flota, compara recorridos y prueba qué cambia si una unidad sale de servicio.</p>
         </div>
         <div className="workspace-actions">
-          <button className="button secondary" type="button" onClick={loadExample}><FolderInput size={18} /> Cargar caso de ejemplo</button>
+          <details className="example-picker" ref={examplePickerRef} onKeyDown={(event) => {
+            if (event.key === 'Escape' && event.currentTarget.open) {
+              event.currentTarget.open = false
+              event.currentTarget.querySelector('summary').focus()
+            }
+          }}>
+            <summary className="button secondary"><FolderInput size={18} /> Cargar caso de ejemplo</summary>
+            <div className="panel example-options">
+              <button type="button" onClick={() => loadExample()}>
+                <strong>Caso de ejemplo</strong>
+                <small>Datos de la operación seleccionada</small>
+              </button>
+              <button type="button" onClick={() => loadExample(true)}>
+                <strong>Prueba integral</strong>
+                <small>Carga refrigerada con tarifas, cita y simulación de baja</small>
+              </button>
+            </div>
+          </details>
           <button className="button primary" type="button" onClick={() => generate()} disabled={routing}>Generar plan</button>
         </div>
       </div>
@@ -213,6 +237,10 @@ export default function App() {
       {routing && <p className="example-notice" role="status">Calculando tiempos y recorridos por carretera…</p>}
       {scenario.isExample && <p className="example-notice" role="status">
         <strong>Caso ficticio.</strong> Los puntos son de demostración. Los tiempos de la matriz manual son simulados.
+      </p>}
+      {scenario.isIntegralDemo && <p className="example-notice">
+        <strong>Prueba integral.</strong> Genera el plan, compara flota, tiempo y costo, y selecciona una unidad en el mapa.
+        Después retira un rabón en «Simular una baja de flota» y verifica qué cambia al restituirlo.
       </p>}
       <div className="planning-grid">
         <ScenarioForm scenario={scenario} onChange={editScenario} onPoint={editPoint} onSelect={selectPoint}

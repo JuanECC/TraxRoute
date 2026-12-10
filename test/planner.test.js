@@ -73,7 +73,7 @@ test('las recogidas antes de medianoche llevan día anterior', () => {
   assert.match(formatClock(result.plan.routes[0].pickupAt), /día anterior/)
 })
 
-import { operationExample } from '../src/operations.js'
+import { createIntegralDemo, operationExample } from '../src/operations.js'
 import { verifyPlan } from '../src/planner.js'
 
 test('la refrigeración y el peso limitan las tarimas por unidad', () => {
@@ -102,4 +102,12 @@ test('compara tarifas capturadas y comprueba la apertura de recepción', () => {
   scenario.catalog[1].tariff = 100
   assert.equal(planScenario(scenario).alternatives.cost.cost, 200)
   assert.equal(planScenario({ ...operationExample('cold'), dockOpen:'08:25' }).status, 'incomplete')
+})
+
+test('la prueba integral trae cita, tarifas y un faltante comprobable al retirar un rabón', () => {
+  const demo = createIntegralDemo()
+  const result = planScenario(demo)
+  assert.equal(result.plan.routes.length, 2)
+  assert.equal(result.alternatives.cost.cost, 4800)
+  assert.equal(planScenario({ ...demo, fleet: { ...demo.fleet, bus: 1 } }).summary.shortfall, 1)
 })

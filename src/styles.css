@@ -179,3 +179,18 @@ th { font-size: 12px; color: #53565a; font-weight: 700; background: #f7f7f7; }
 .route-map .leaflet-tile-pane { filter:saturate(.55); }
 .symbol-key { color:#323538; }
 .leg-list { padding:9px 12px; font-size:14px; } .leg-list li { margin-top:6px; }
+
+.example-picker { position: relative; }
+.example-picker summary { list-style: none; }
+.example-options {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(275px, calc(100vw - 32px));
+  padding: 5px;
+  box-shadow: 0 6px 20px #30323626;
+}
+.example-options button { display: grid; width: 100%; gap: 2px; padding: 9px 11px; text-align: left; border-radius: 5px; }
+.example-options button:hover, .example-options button:focus-visible { background: #eff2d8; }
+.example-options small { color: var(--muted); }
