@@ -94,3 +94,12 @@ test('el corte de paquetería permite comparar flota y tiempo y auditar la asign
   result.plan.routes[0].stops[0].pickupAt++
   assert.throws(() => verifyPlan(scenario, result.plan, result.arrival))
 })
+
+test('compara tarifas capturadas y comprueba la apertura de recepción', () => {
+  const scenario = operationExample('parcel')
+  scenario.catalog[0].tariff = 500
+  assert.equal(planScenario(scenario).alternatives.cost, undefined)
+  scenario.catalog[1].tariff = 100
+  assert.equal(planScenario(scenario).alternatives.cost.cost, 200)
+  assert.equal(planScenario({ ...operationExample('cold'), dockOpen:'08:25' }).status, 'incomplete')
+})

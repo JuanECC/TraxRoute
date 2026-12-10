@@ -76,11 +76,12 @@ export function Results({ scenario, result, resultsRef, actions, onAlternative, 
           </div>
           {result.alternatives && <div>
             <h3>Alternativas evaluadas</h3>
-            <div className="option-grid">{[['fleet','Menos unidades'], ['time','Menor tiempo máximo']].map(([id,title]) => {
+            <div className="option-grid">{[['fleet','Menos unidades'], ['time','Menor tiempo máximo'], ['cost','Menor costo por salida']].filter(([id]) => result.alternatives[id]).map(([id,title]) => {
               const plan = result.alternatives[id]
               const visits = plan.routes.flatMap(r => r.stops)
               return <button type="button" key={id} aria-pressed={(result.selected ?? 'fleet') === id} onClick={() => onAlternative(id)}>
                 <strong>{title}</strong><span>{plan.routes.length} unidades · {plan.maxRide} min máx.</span>
+                {plan.cost != null && <span>{plan.cost.toLocaleString('es-MX', { style:'currency', currency:'MXN' })} MXN</span>}
                 <small>{new Set(visits.map(s => s.id)).size} paradas de recogida · {visits.length} visitas</small>
               </button>
             })}</div>

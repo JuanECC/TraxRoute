@@ -79,6 +79,7 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
           onChange={(event) => onPoint(destination.id, { name: event.target.value })} />
         <PointFields point={destination} label="destino" onPoint={onPoint} onSelect={onSelect} />
         <div className="field-grid">
+          {cold && <Field label="Apertura del andén" type="time" value={scenario.dockOpen ?? ''} onChange={edit('dockOpen')} />}
           <Field label={words.goal} type="time" value={scenario.shiftTime} onChange={edit('shiftTime')} />
           <Field label="Margen de llegada (min)" type="number" min="0" max="180"
             value={scenario.arrivalMargin} onChange={edit('arrivalMargin')} />
@@ -133,6 +134,8 @@ export function ScenarioForm({ scenario, onChange, onPoint, onSelect, onAdd, onR
               onChange={e => onChange({ fleet: { ...fleet, [v.id]: e.target.value } })} />
             <Field label={'Capacidad en ' + words.space} type="number" min="1" value={v.capacity}
               onChange={e => editVehicle(v.id, { capacity: e.target.value })} />
+            <Field label="Tarifa por salida (MXN)" placeholder="Opcional" type="number" min="0" step=".01" value={v.tariff ?? ''}
+              onChange={e => editVehicle(v.id, { tariff:e.target.value })} />
             {cold && <Field label="Carga útil (kg)" type="number" value={v.payloadKg} onChange={e => editVehicle(v.id, { payloadKg: e.target.value })} />}
           </div>
           {cold && <>

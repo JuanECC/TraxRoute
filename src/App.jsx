@@ -112,11 +112,14 @@ export default function App() {
       for (let attempt = 0; attempt < 4; attempt++) {
         const planned = planScenario({ ...scenario, times })
         if (planned.status !== 'ready') { next = planned; break }
-        const fleet = await attachRoadGeometry(planned.alternatives.fleet, scenario, signal)
-        const time = planned.alternatives.time === planned.alternatives.fleet ? fleet :
-          await attachRoadGeometry(planned.alternatives.time, scenario, signal)
+        const alternatives = {}
+        const geometries = new Map()
+        for (const [criterion, plan] of Object.entries(planned.alternatives)) {
+          if (!geometries.has(plan)) geometries.set(plan, await attachRoadGeometry(plan, scenario, signal))
+          alternatives[criterion] = geometries.get(plan)
+        }
         const confirmed = new Map()
-        for (const route of [...fleet.routes, ...time.routes]) {
+        for (const route of [...geometries.values()].flatMap(plan => plan.routes)) {
           for (const leg of route.segments) {
             if (confirmed.has(leg.key) && confirmed.get(leg.key) !== leg.minutes)
               throw new RoutingError('El tiempo de un tramo cambia según la maniobra de paso. Confirma el acceso o usa tiempos manuales.')
@@ -124,7 +127,7 @@ export default function App() {
           }
         }
         if ([...confirmed].every(([key, minutes]) => times[key] === minutes)) {
-          next = { ...planned, plan: fleet, alternatives: { fleet, time },
+          next = { ...planned, plan: alternatives.fleet, alternatives,
             routing: { source: usesDemoRouter ? 'OSRM / FOSSGIS' : 'OSRM', calculatedAt: new Date().toISOString(), times } }
           break
         }

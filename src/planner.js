@@ -111,6 +111,8 @@ function evaluateFleet(fleet, order, settings, optimizeOrder, spread = false) {
     number: index + 1,
   }))
   const maxRide = Math.max(...routes.map((route) => route.maxRide))
+  const priced = routes.every(r => r.tariff != null && String(r.tariff).trim() !== '' && Number.isFinite(Number(r.tariff)))
+  const cost = priced ? Math.round(routes.reduce((sum,r) => sum + Number(r.tariff), 0) * 100) / 100 : null
   const usedSeats = routes.reduce((sum, route) => sum + route.capacity, 0)
   const occupancyByStop = new Map()
   for (const route of routes) {
@@ -119,7 +121,7 @@ function evaluateFleet(fleet, order, settings, optimizeOrder, spread = false) {
     }
   }
   return {
-    routes, maxRide, usedSeats, visits: routes.reduce((sum, r) => sum + r.stops.length, 0),
+    routes, maxRide, usedSeats, cost, visits: routes.reduce((sum, r) => sum + r.stops.length, 0),
     splitStops: [...occupancyByStop].filter(([, count]) => count > 1).map(([id]) => id),
   }
 }
@@ -147,6 +149,7 @@ export function validateScenario(scenario) {
   if (stops.length > MAX_STOPS || stops.some(({ passengers }) => !isIntegerInRange(passengers, 0, 999))) {
     issues.push('Revisa la cantidad por parada. Ingresa enteros entre 0 y 999.')
   }
+  if (catalog(scenario).some(v => v.tariff != null && v.tariff !== '' && (!Number.isFinite(Number(v.tariff)) || Number(v.tariff) < 0))) issues.push('Ingresa una tarifa válida por salida.')
   if (catalog(scenario).some(({ capacity, name }) => !name.trim() || !isIntegerInRange(capacity, 1, 9999))) issues.push('Revisa el nombre y la capacidad de cada vehículo.')
   if (scenario.mode === 'cold' && (!isIntegerInRange(scenario.palletKg, 1, 99999) || !isIntegerInRange(scenario.temperature, -60, 60) || catalog(scenario).some(v => !isIntegerInRange(v.payloadKg, 1, 999999) || (v.refrigerated && (!isIntegerInRange(v.minTemp, -60, 60) || !isIntegerInRange(v.maxTemp, -60, 60) || Number(v.minTemp) > Number(v.maxTemp)))))) issues.push('Revisa el peso por tarima, la carga útil y el intervalo térmico.')
   if (catalog(scenario).some(({ id }) => !isIntegerInRange(fleet[id], 0, MAX_VEHICLES_PER_TYPE))) {
@@ -201,6 +204,11 @@ export function planScenario(scenario) {
     minutes: (from, to) => Number(times[pairKey(from, to)]),
     cache: new Map(),
   }
+  if (scenario.dockOpen && scenario.mode === 'cold') {
+    const [h, m] = scenario.dockOpen.split(':').map(Number)
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(scenario.dockOpen) || h * 60 + m > settings.arrival)
+      return { status: 'incomplete', summary, issues: ['La llegada objetivo precede la apertura del andén o la hora es inválida. Confirma la ventana de recepción y el margen.'] }
+  }
   const maxAllowed = maxRideTime === '' ? Infinity : Number(maxRideTime)
   const orders = candidateOrders(demand, destination.id, settings.minutes)
   const available = compatibleFleet(scenario).filter(v => v.capacity && Number(fleet[v.id]))
@@ -208,6 +216,7 @@ export function planScenario(scenario) {
   const maxUnits = available.reduce((sum, v) => sum + Number(fleet[v.id]), 0)
 
   let best
+  let cheapest
   let fastest
   let baseline
   for (let size = minSize; size <= maxUnits; size++) {
@@ -216,6 +225,7 @@ export function planScenario(scenario) {
         const result = evaluateFleet(vehicles, order, settings, true, spread)
         if (result.maxRide > maxAllowed) continue
         if (!best || compare(result, best) < 0) best = result
+        if (result.cost != null && (!cheapest || result.cost < cheapest.cost || (result.cost === cheapest.cost && compare(result, cheapest) < 0))) cheapest = result
         if (!fastest || result.maxRide < fastest.maxRide || (result.maxRide === fastest.maxRide && compare(result, fastest) < 0)) fastest = result
       }
     }
@@ -234,12 +244,14 @@ export function planScenario(scenario) {
   if (!best) {
     return { status: 'infeasible', issues: ['Ningún plan evaluado cumple el tiempo máximo a bordo.'], summary }
   }
-  for (const plan of [best, fastest]) verifyPlan(scenario, plan, settings.arrival)
+  const alternatives = { fleet: best, time: fastest }
+  if (available.every(v => v.tariff != null && v.tariff !== '') && cheapest) alternatives.cost = cheapest
+  for (const plan of Object.values(alternatives)) verifyPlan(scenario, plan, settings.arrival)
   return {
     status: 'ready',
     arrival: settings.arrival,
     summary: { ...summary, assigned: summary.passengers, freeSeats: best.usedSeats - summary.passengers },
-    alternatives: { fleet: best, time: fastest },
+    alternatives,
     plan: best,
     baseline: baseline ? { ...baseline, feasible: baseline.maxRide <= maxAllowed } : null,
   }
